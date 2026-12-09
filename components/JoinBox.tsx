@@ -113,7 +113,7 @@ export default function JoinBox({ course, joined, onJoined }: Props) {
   if (joined && (step.name === "idle" || step.name === "code")) {
     return (
       <button type="button" className={`btn ${styles.full}`} onClick={goToPlace}>
-        교육 장소 가 보기
+        교육 장소로 이동하기
       </button>
     );
   }
@@ -210,7 +210,7 @@ export default function JoinBox({ course, joined, onJoined }: Props) {
               goToPlace();
             }}
           >
-            교육 장소 가 보기
+            교육 장소로 이동하기
           </button>
         </div>
       );

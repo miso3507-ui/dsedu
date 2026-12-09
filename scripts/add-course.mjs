@@ -1,5 +1,5 @@
 // 교육 한 건을 courses 표에 넣는다. 실행: npm run add:course -- supabase/courses/파일.json
-// 교육 코드는 DB 트리거가 시작일(한국 날짜) MMDD로 만든다. 같은 제목·시작일이 이미 있으면 넣지 않는다.
+// 교육 코드는 DB 트리거가 시작일(한국 날짜) MMDD로 만든다. 같은 제목·시작일이 이미 있으면 나머지 칸을 파일 내용으로 고친다.
 // 키 값은 화면에 찍지 않는다. 교육 코드는 담당자 확인용으로만 화면에 보인다(쪽지에 적을 값).
 import { readFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
@@ -44,7 +44,12 @@ if (e1) {
   process.exit(1);
 }
 if (found.length) {
-  console.log(`· 이미 있어요: ${course.title} (교육 코드 ${found[0].code})`);
+  const { error: e2 } = await db.from("courses").update(course).eq("id", found[0].id);
+  if (e2) {
+    console.error(`✗ 고치지 못했어요: ${e2.message}`);
+    process.exit(1);
+  }
+  console.log(`✓ 고쳤어요: ${course.title} (교육 코드 ${found[0].code})`);
   process.exit(0);
 }
 

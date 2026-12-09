@@ -7,6 +7,7 @@ const KEYS = {
   pretask: "dsd.pretaskDone",
   codes: "dsd.joinedCodes",
   avatar: "dsd.avatar",
+  plant: "dsd.plantWater",
 } as const;
 
 /** 저장한 값이 바뀌면 화면이 다시 읽도록 알리는 이벤트 이름 */
@@ -139,4 +140,13 @@ export function getAvatar(): Avatar {
   const a = randomAvatar();
   setAvatar(a);
   return a;
+}
+/** My홈 화분에 물 준 횟수 (기기에만 저장) */
+export function getPlantWater(): number {
+  const n = Number(read(KEYS.plant));
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+}
+
+export function setPlantWater(n: number) {
+  write(KEYS.plant, String(n));
 }

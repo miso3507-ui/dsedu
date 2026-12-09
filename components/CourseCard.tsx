@@ -21,6 +21,7 @@ export default function CourseCard({ course, expanded, onToggle, action, footer 
   const place = `${BUILDING_NAMES[course.building]} ${course.room}`;
   const dday = formatDday(course.starts_at);
   const joinedCode = useJoinedCode(course.id);
+  const isDiagnosis = course.pretask_title?.includes("진단") ?? false;
   const summary = (
     <>
       <div className={styles.head}>
@@ -61,15 +62,18 @@ export default function CourseCard({ course, expanded, onToggle, action, footer 
               {course.pretask_due ? (
                 <div className={styles.sub}>마감 {formatShortDate(fromKstDateKey(course.pretask_due))}</div>
               ) : null}
-              <div className={styles.codeHint}>
-                {joinedCode ? (
-                  <>
-                    진단 코드 <b className={styles.code}>{joinedCode}</b>
-                  </>
-                ) : (
-                  "진단 코드는 교육 코드와 같아요"
-                )}
-              </div>
+              {/* 교육 코드를 진단 코드로 쓰는 과제(제목에 '진단')에만 코드 안내를 보인다 */}
+              {isDiagnosis ? (
+                <div className={styles.codeHint}>
+                  {joinedCode ? (
+                    <>
+                      진단 코드 <b className={styles.code}>{joinedCode}</b>
+                    </>
+                  ) : (
+                    "진단 코드는 교육 코드와 같아요"
+                  )}
+                </div>
+              ) : null}
               {course.pretask_url ? (
                 <a
                   className={`btn btnLight btnSmall ${styles.link}`}
@@ -77,9 +81,11 @@ export default function CourseCard({ course, expanded, onToggle, action, footer 
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  진단하러 가기
+                  {isDiagnosis ? "진단하러 가기" : "과제하러 가기"}
                 </a>
-              ) : null}
+              ) : (
+                <div className={styles.codeHint}>링크는 곧 알려 드릴게요</div>
+              )}
             </Row>
           ) : null}
           {course.meal ? <Row label="식사">{course.meal}</Row> : null}

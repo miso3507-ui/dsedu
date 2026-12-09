@@ -33,7 +33,7 @@
 - 2026-12-09 · (3-a) 코드로 참여하고 알림 받기: 코드 쪽 완료 (로컬 확인)
   - `lib/notify-schedule.ts` (F6 규칙, KST) + `lib/notify-schedule.test.ts` 7개 통과 (`npm test`)
   - `POST /api/join`(코드 확인, 서버에서만 비교), `POST /api/subscribe`(코드 재확인 후 push_subscriptions upsert), `GET /api/cron/notify`(CRON_SECRET 필요, 오늘 KST 날짜 알림 발송, 끝난 지 7일 지난 교육 주소 삭제, 404/410 주소 삭제, 확인용 `?date=YYYY-MM-DD`), `vercel.json` cron `0 0 * * *`
-  - 참여 흐름(`components/JoinBox.tsx`): [참여하고 알림 받기] → 코드 입력(틀리면 "코드를 다시 확인해 주세요") → 맞으면 참여 완료 저장 → 아이폰+홈 화면 앱 아님이면 안내 그림(`IosGuide`)에서 멈춤 / 알림 미지원 브라우저 안내 / [알림 허용하기] 버튼 → 허용 시 "참여 완료. 1월 15일 오전 9시에 사전 과제 알림을 보내요", 거절 시 "알림이 꺼져 있어요. 휴대폰 설정에서 켤 수 있어요" → [교육 장소 가 보기] (`/village?from=home&go=hq`)
+  - 참여 흐름(`components/JoinBox.tsx`): [참여하고 알림 받기] → 코드 입력(틀리면 "코드를 다시 확인해 주세요") → 맞으면 참여 완료 저장 → 아이폰+홈 화면 앱 아님이면 안내 그림(`IosGuide`)에서 멈춤 / 알림 미지원 브라우저 안내 / [알림 허용하기] 버튼 → 허용 시 "참여 완료. 1월 15일 오전 9시에 사전 과제 알림을 보내요", 거절 시 "알림이 꺼져 있어요. 휴대폰 설정에서 켤 수 있어요" → [교육 장소로 이동하기] (`/village?from=home&go=hq`)
   - 내 교육: 알림 켜짐/꺼짐, 사전 과제 완료 체크(F9, 기기 저장)
   - PWA: `app/manifest.ts`, `app/icon.tsx`(192·512)·`app/apple-icon.tsx`(직접 그린 집 아이콘), `public/sw.js`(push·notificationclick), `appleWebApp` 메타
   - 사용자 의견 반영: 일시를 한 줄 `27. 1. 19(화) 13:00~17:00`, 건물 안 화면 전체 스크롤(방 그림 200px), 위 바 고정
@@ -41,7 +41,7 @@
 
 - 2026-12-09 · **(3-a2) PRD v1.1 반영 완료** (로컬 확인)
   - `supabase/migrations/0002_v1_1.sql` 사용자가 실행: `floor`·`meal` 칸 추가(옛 `dinner`는 남겨 두고 안 씀), 코드 트리거 MMDD 4자리, 첫 교육 코드 0119·층 3·식사 "저녁식사 · 장소 미정". `npm run check:db` 8개 통과
-  - 층 고르기(`lib/buildings.ts` FLOORS): 건물에 들어가면 "몇 층으로 갈까요?" + "교육 있음", 층 화면 위 바 "본사 3층 · 회의실" + 층 버튼 줄, 층마다 방 그림(`components/RoomScene`). `/place/hq?floor=3`으로 바로 들어감. [교육 장소 가 보기] → `/village?from=home&go=hq&floor=3`
+  - 층 고르기(`lib/buildings.ts` FLOORS): 건물에 들어가면 "몇 층으로 갈까요?" + "교육 있음", 층 화면 위 바 "본사 3층 · 회의실" + 층 버튼 줄, 층마다 방 그림(`components/RoomScene`). `/place/hq?floor=3`으로 바로 들어감. [교육 장소로 이동하기] → `/village?from=home&go=hq&floor=3`
   - 식사 줄(있을 때만), 진단 코드 안내(참여 전 문구, 참여 후 "진단 코드 0119" — 기기에 저장한 입력값, 서버는 코드를 안 보냄)
   - 무작위 캐릭터(`lib/avatar-svg.ts`): 옷 색 8 × 머리 4, 성별 구분 없음, `dsd.avatar`에 저장. 마을(Phaser는 base64 data URI만 읽음)·입장·건물 안 같은 그림
   - 확인: 0119 참여 200, 270119·0120 거절 400, /api/courses에 코드 없음, 층 이동·인사 말풍선
@@ -50,6 +50,7 @@
 - 2026-12-09 · [활동] 버튼(`components/ActivitySheet`): 마을 벤치에 앉기(가장 가까운 벤치), 회의실·교육장 책상에 앉기, 강당 의자에 앉기, 5층 카페·책 빌리기·내려놓기. 건물 안 방에서도 바닥을 누르면 걸어감(`RoomScene` 위치 %, CSS transition)
 - 2026-12-09 · 마을 연못 수영하기, 본사 5층 벤치(앉은 채 커피·책). 두 번째 교육 '승진자 연수' 추가: 2027-01-29(금) 09:00~17:00, 연수원 4층 교육장, 코드 0129. 주제·사전 과제·식사는 아직 없음(받으면 채움). 교육 추가는 `supabase/courses/*.json` + `npm run add:course -- 파일`(중복이면 넣지 않음)
 - 2026-12-09 · 사용자 요청으로 [활동] 버튼을 없애고 물건을 눌러서 하게 바꿈: 마을 연못 누르면 수영, 방 안 가구에 `data-obj`(seat/cafe/library) + 반짝임, 카페·책장은 `ActivitySheet`(제목 prop) 창
+- 2026-12-09 · `RoomScene`이 앉기·눕기·물 주기 상태를 직접 관리(층 바뀌면 `key`로 초기화). 누른 책상 자리에 앉음, 교육장 책상 3개 새로 그림, 반짝임은 흰 테두리 깜빡임, 안내 문구는 패널 맨 위. My홈 침대 눕기·책상·화분 물 주기(`dsd.plantWater`), 숙소 침대 눕기. 승진자 연수: 사전 과제 '갤럽 강점 검사'(링크 나중), 식사 '점심 뷔페'. 진단 코드 안내는 과제 제목에 '진단'이 있을 때만. 버튼 문구 '교육 장소로 이동하기'
 
 ## 진행 중
 

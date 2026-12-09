@@ -349,33 +349,120 @@
   pointer-events: none;
 }
 
-/* 누를 수 있는 가구: 살짝 반짝여서 알려 준다 */
+/* 누를 수 있는 가구: 흰 테두리가 숨 쉬듯 깜빡여서 알려 준다 */
 .room [data-obj] {
   cursor: pointer;
-  animation: glow 2.4s ease-in-out infinite;
+  outline: 3px solid rgba(255, 255, 255, 0);
+  outline-offset: 2px;
+  animation: glow 1.6s ease-in-out infinite;
 }
 
 @keyframes glow {
   0%,
   100% {
-    filter: none;
+    outline-color: rgba(255, 255, 255, 0);
   }
   50% {
-    filter: brightness(1.12) drop-shadow(0 0 4px rgba(255, 255, 255, 0.9));
+    outline-color: rgba(255, 255, 255, 0.95);
   }
 }
 
-.hint {
+/* 교육장 책상 3개 */
+.deskRow {
   position: absolute;
-  left: 50%;
-  top: 26px;
-  transform: translateX(-50%);
+  left: 18px;
+  right: 18px;
+  top: 4%;
+  display: flex;
+  justify-content: space-between;
+}
+
+.desk {
+  position: relative;
+  width: 30%;
+  height: 26px;
+  border-radius: 8px;
+  background: #c89462;
+  box-shadow:
+    inset 0 7px 0 #dcae7f,
+    0 4px 0 #a77b52;
+}
+
+.desk::before,
+.desk::after {
+  content: "";
+  position: absolute;
+  bottom: -14px;
+  width: 6px;
+  height: 12px;
+  border-radius: 2px;
+  background: #8a6244;
+}
+
+.desk::before {
+  left: 8px;
+}
+
+.desk::after {
+  right: 8px;
+}
+
+/* My홈: 책상, 물 주는 화분 */
+.homeDesk {
+  position: absolute;
+  left: 66px;
+  top: 4%;
+  width: 84px;
+}
+
+.homePlant {
+  transform: scale(var(--plant-scale, 1));
+  transform-origin: 50% 100%;
+  transition: transform 0.4s ease-out;
+}
+
+.drops {
+  position: absolute;
+  left: 30px;
+  top: -18px;
+  width: 22px;
+  height: 30px;
+  background:
+    radial-gradient(circle, #6cbfe0 0 3px, transparent 4px) 2px 0 / 10px 10px,
+    radial-gradient(circle, #6cbfe0 0 3px, transparent 4px) 8px 6px / 12px 12px;
+  animation: rain 0.7s linear 2;
+  pointer-events: none;
+}
+
+@keyframes rain {
+  from {
+    transform: translateY(-6px);
+    opacity: 1;
+  }
+  to {
+    transform: translateY(18px);
+    opacity: 0;
+  }
+}
+
+/* 침대에 눕기: 캐릭터를 옆으로 눕히고 이름표는 숨기고, 이불을 덮는다 */
+.lying {
+  transition: none;
+}
+
+.lying img {
+  transform: rotate(-90deg);
+}
+
+.lying > * > :last-child {
+  display: none;
+}
+
+.blanket {
+  position: absolute;
   z-index: 3;
-  width: max-content;
-  max-width: calc(100% - 32px);
-  padding: 2px 12px;
-  border-radius: 999px;
-  background: rgba(255, 249, 236, 0.92);
-  font-size: 16px;
+  border-radius: 12px;
+  background: repeating-linear-gradient(90deg, #8ec9e8 0 10px, #a6d6ef 10px 20px);
+  box-shadow: 0 3px 0 rgba(74, 63, 53, 0.15);
   pointer-events: none;
 }

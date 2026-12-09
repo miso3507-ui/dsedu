@@ -70,6 +70,7 @@ function HomePlace({ me, courses }: { me: Me; courses: CoursesState }) {
   const [tab, setTab] = useState<"list" | "mine">("list");
   const [openId, setOpenId] = useState<string | null>(null);
   const [joinedIds, setJoinedIds] = useState<string[]>([]);
+  const [bubble, setBubble] = useBubble();
 
   const reloadJoined = useCallback(() => setJoinedIds(getJoinedCourseIds()), []);
   useEffect(() => {
@@ -87,11 +88,12 @@ function HomePlace({ me, courses }: { me: Me; courses: CoursesState }) {
   return (
     <main className={styles.main}>
       <TopBar title={BUILDING_NAMES.home} building="home" />
-      <RoomScene kind="home" label="My홈 방">
-        <Character nickname={me.nickname} avatar={me.avatar} size={48} />
+      <RoomScene kind="home" label="My홈 방" onSay={setBubble}>
+        <Character nickname={me.nickname} avatar={me.avatar} bubble={bubble} size={48} />
       </RoomScene>
 
       <section className={styles.panel}>
+        <p className={styles.hint}>✨ {HINTS.home}</p>
         <div className={styles.tabs} role="tablist">
           <button
             type="button"
@@ -193,7 +195,6 @@ function HallPlace({ me, building, courses }: { me: Me; building: "hq" | "traini
   const [floorNo, setFloorNo] = useState<number | null>(null);
   const [bubble, setBubble] = useBubble();
   const [held, setHeld] = useState<Held | null>(null);
-  const [seated, setSeated] = useState(false);
   const [sheet, setSheet] = useState<"cafe" | "library" | null>(null);
   const closeSheet = useCallback(() => setSheet(null), []);
   const floors = FLOORS[building];
@@ -209,7 +210,6 @@ function HallPlace({ me, building, courses }: { me: Me; building: "hq" | "traini
   const choose = (f: number) => {
     setFloorNo(f);
     setHeld(null);
-    setSeated(false);
     window.history.replaceState(null, "", `/place/${building}?floor=${f}`);
     scrollToTop("auto");
   };
@@ -261,15 +261,11 @@ function HallPlace({ me, building, courses }: { me: Me; building: "hq" | "traini
         ))}
       </nav>
       <RoomScene
+        key={current.floor}
         kind={current.kind}
         label={`${name} ${current.floor}층 ${current.name}`}
-        seated={seated}
-        hint={HINTS[current.kind]}
-        onStand={() => setSeated(false)}
-        onObject={(obj) => {
-          if (obj === "seat") setSeated(true);
-          else setSheet(obj);
-        }}
+        onOpen={setSheet}
+        onSay={setBubble}
       >
         <Character
           nickname={me.nickname}
@@ -281,6 +277,7 @@ function HallPlace({ me, building, courses }: { me: Me; building: "hq" | "traini
       </RoomScene>
 
       <section className={styles.panel}>
+        {HINTS[current.kind] ? <p className={styles.hint}>✨ {HINTS[current.kind]}</p> : null}
         <div className={styles.list}>
           {status === "loading" && here.length === 0 ? <Loading /> : null}
           {status === "error" ? <LoadError retry={retry} /> : null}
@@ -323,6 +320,8 @@ function HallPlace({ me, building, courses }: { me: Me; building: "hq" | "traini
 
 /** 방 아래 안내: 눌러서 쓰는 가구가 있는 방만 */
 const HINTS: Partial<Record<RoomKind, string>> = {
+  home: "침대, 책상, 화분을 눌러 보세요",
+  lodging: "반짝이는 침대를 누르면 누워요",
   meeting: "반짝이는 책상을 누르면 앉아요",
   classroom: "반짝이는 책상을 누르면 앉아요",
   hall: "반짝이는 의자를 누르면 앉아요",

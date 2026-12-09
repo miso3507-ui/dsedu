@@ -1,78 +1,142 @@
 "use client";
 
-import { useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import type { RoomKind } from "@/lib/buildings";
+import { getPlantWater, setPlantWater } from "@/lib/storage";
 import styles from "./RoomScene.module.css";
 
 // 건물 안 방 그림. 층마다 가구만 다르다. (CSS로 직접 그림)
-// 바닥을 누르면 캐릭터가 그 자리로 걸어간다.
+// 바닥을 누르면 캐릭터가 걸어가고, 반짝이는 가구를 누르면 앉기·눕기·물 주기를 한다.
 
 export type Seat = "desk" | "chair" | "bench";
 
-/** 방마다 앉는 자리 (left %, bottom %) */
-export const SEATS: Partial<Record<RoomKind, { seat: Seat; x: number; y: number }>> = {
-  meeting: { seat: "desk", x: 50, y: 24 },
-  classroom: { seat: "desk", x: 32, y: 24 },
-  hall: { seat: "chair", x: 50, y: 12 },
-  cafe: { seat: "bench", x: 50, y: 14 },
+/** 방마다 앉는 자리의 높이와 앞판 모양 (bottom %) */
+const SEATS: Partial<Record<RoomKind, { seat: Seat; y: number }>> = {
+  home: { seat: "desk", y: 26 },
+  meeting: { seat: "desk", y: 24 },
+  classroom: { seat: "desk", y: 26 },
+  hall: { seat: "chair", y: 12 },
+  cafe: { seat: "bench", y: 14 },
 };
 
-type Pos = { x: number; y: number };
+/** 눌러서 쓰는 가구. cafe·library는 창을 여는 일이라 방 밖(부모)에서 처리한다 */
+export type RoomObject = "seat" | "bed" | "plant" | "cafe" | "library";
 
-/** 눌러서 쓰는 가구 */
-export type RoomObject = "seat" | "cafe" | "library";
+type Rect = { left: number; top: number; width: number; height: number };
+
+type Pose =
+  | { type: "stand"; x: number; y: number }
+  | { type: "sit"; x: number }
+  | { type: "lie"; x: number; bottomPx: number; blanket: Rect };
 
 type Props = {
   kind: RoomKind;
   label: string;
   children?: ReactNode;
-  /** 앉아 있으면 그 방의 자리로 옮기고 책상·의자 앞판을 캐릭터 앞에 그린다 */
-  seated?: boolean;
-  /** 앉아 있을 때 바닥을 누르면 일어난다 */
-  onStand?: () => void;
-  /** 책상·의자·벤치, 카페 카운터, 책장을 눌렀을 때 */
-  onObject?: (obj: RoomObject) => void;
-  /** 방 위쪽에 띄우는 짧은 안내 */
-  hint?: string;
+  /** 카페 카운터·책장을 눌렀을 때 */
+  onOpen?: (obj: "cafe" | "library") => void;
+  /** 캐릭터 말풍선 */
+  onSay?: (text: string) => void;
 };
 
-export default function RoomScene({ kind, label, children, seated, onStand, onObject, hint }: Props) {
-  const [pos, setPos] = useState<Pos>({ x: 50, y: 10 });
-  const seat = seated ? SEATS[kind] : undefined;
-  const shown = seat ?? pos;
+export default function RoomScene({ kind, label, children, onOpen, onSay }: Props) {
+  const [pose, setPose] = useState<Pose>({ type: "stand", x: 50, y: 10 });
+  const [water, setWater] = useState(0);
+  const [drops, setDrops] = useState(false);
+  const seat = SEATS[kind];
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setWater(getPlantWater());
+  }, []);
+
+  useEffect(() => {
+    if (!drops) return;
+    const t = setTimeout(() => setDrops(false), 1400);
+    return () => clearTimeout(t);
+  }, [drops]);
 
   function onTap(e: MouseEvent<HTMLElement>) {
     const target = e.target as HTMLElement;
     if (target.closest("button, a")) return;
-    const obj = target.closest<HTMLElement>("[data-obj]")?.dataset.obj as RoomObject | undefined;
+    const room = e.currentTarget.getBoundingClientRect();
+    const pct = (px: number) => Math.min(88, Math.max(12, (px / room.width) * 100));
+    const objEl = target.closest<HTMLElement>("[data-obj]");
+    const obj = objEl?.dataset.obj as RoomObject | undefined;
+    const box = objEl?.getBoundingClientRect();
+
     if (obj === "cafe" || obj === "library") {
-      onObject?.(obj);
+      onOpen?.(obj);
       return;
     }
-    if (obj === "seat" && !seat) {
-      onObject?.("seat");
+    if (obj === "seat" && box && seat && pose.type !== "sit") {
+      // 작은 가구(책상 하나)는 그 가운데, 넓은 가구(강당 의자 줄)는 누른 자리에 앉는다
+      const cx = box.width < room.width * 0.45 ? box.left + box.width / 2 : e.clientX;
+      setPose({ type: "sit", x: pct(cx - room.left) });
       return;
     }
-    const r = e.currentTarget.getBoundingClientRect();
-    const x = Math.min(88, Math.max(12, ((e.clientX - r.left) / r.width) * 100));
-    // 바닥(아래 45%) 안에서만 걷는다
-    const y = Math.min(38, Math.max(4, ((r.bottom - e.clientY) / r.height) * 100 - 8));
-    if (seat) onStand?.();
-    setPos({ x, y });
+    if (obj === "bed" && box && pose.type !== "lie") {
+      const cx = box.left + box.width / 2 - room.left;
+      const cy = box.top + box.height / 2 - room.top;
+      setPose({
+        type: "lie",
+        x: (cx / room.width) * 100,
+        bottomPx: room.height - cy - 28,
+        // 이불: 베개 쪽(왼쪽)을 빼고 덮는다
+        blanket: { left: box.left - room.left + 34, top: box.top - room.top + 4, width: box.width - 38, height: box.height - 8 },
+      });
+      onSay?.("쿨쿨… zZ");
+      return;
+    }
+    if (obj === "plant" && box) {
+      setPose({ type: "stand", x: pct(box.right - room.left + 14), y: 8 });
+      const next = water + 1;
+      setWater(next);
+      setPlantWater(next);
+      setDrops(true);
+      onSay?.(next >= PLANT_MAX ? "화분이 활짝 자랐어요!" : "물을 줬어요!");
+      return;
+    }
+
+    // 바닥(아래 45%) 안에서만 걷는다. 앉거나 누워 있었으면 일어난다
+    const x = pct(e.clientX - room.left);
+    const y = Math.min(38, Math.max(4, ((room.bottom - e.clientY) / room.height) * 100 - 8));
+    setPose({ type: "stand", x, y });
   }
+
+  const meStyle: CSSProperties =
+    pose.type === "stand"
+      ? { left: `${pose.x}%`, bottom: `${pose.y}%` }
+      : pose.type === "sit"
+        ? { left: `${pose.x}%`, bottom: `${seat?.y ?? 20}%` }
+        : { left: `${pose.x}%`, bottom: pose.bottomPx };
+  const growth = 1 + Math.min(water, PLANT_MAX) * 0.08;
 
   return (
     <section className={`${styles.room} ${styles[kind]}`} aria-label={label} onClick={onTap}>
       <div className={styles.wall}>{wallItems(kind)}</div>
-      <div className={styles.floor}>{floorItems(kind)}</div>
-      {hint ? <p className={styles.hint}>{hint}</p> : null}
-      <div className={styles.me} style={{ left: `${shown.x}%`, bottom: `${shown.y}%` }}>
-        {children}
-        {seat ? <div className={styles[`${seat.seat}Front`]} aria-hidden="true" /> : null}
+      <div className={styles.floor} style={{ "--plant-scale": growth } as CSSProperties}>
+        {floorItems(kind)}
+        {drops ? <div className={styles.drops} aria-hidden="true" /> : null}
       </div>
+      <div className={`${styles.me} ${pose.type === "lie" ? styles.lying : ""}`} style={meStyle}>
+        {children}
+        {pose.type === "sit" && seat ? <div className={styles[`${seat.seat}Front`]} aria-hidden="true" /> : null}
+      </div>
+      {pose.type === "lie" ? (
+        <div
+          className={styles.blanket}
+          style={{ left: pose.blanket.left, top: pose.blanket.top, width: pose.blanket.width, height: pose.blanket.height }}
+          aria-hidden="true"
+        />
+      ) : null}
     </section>
   );
 }
+
+/** 물을 이만큼 주면 다 자란다 */
+const PLANT_MAX = 6;
+
 function wallItems(kind: RoomKind) {
   switch (kind) {
     case "home":
@@ -93,7 +157,9 @@ function wallItems(kind: RoomKind) {
       return (
         <>
           <div className={styles.bookshelf} data-obj="library" />
-          <div className={styles.menuBoard} data-obj="cafe">CAFE</div>
+          <div className={styles.menuBoard} data-obj="cafe">
+            CAFE
+          </div>
         </>
       );
     case "lodging":
@@ -128,8 +194,9 @@ function floorItems(kind: RoomKind) {
       return (
         <>
           <div className={styles.rug} />
-          <div className={styles.bed} />
-          <div className={styles.plant} />
+          <div className={styles.bed} data-obj="bed" />
+          <div className={`${styles.desk} ${styles.homeDesk}`} data-obj="seat" />
+          <div className={`${styles.plant} ${styles.homePlant}`} data-obj="plant" />
         </>
       );
     case "meeting":
@@ -151,16 +218,17 @@ function floorItems(kind: RoomKind) {
     case "lodging":
       return (
         <>
-          <div className={styles.bed} />
-          <div className={`${styles.bed} ${styles.bedLeft}`} />
+          <div className={styles.bed} data-obj="bed" />
+          <div className={`${styles.bed} ${styles.bedLeft}`} data-obj="bed" />
         </>
       );
     case "classroom":
       return (
-        <>
-          <div className={styles.desks} data-obj="seat" />
-          <div className={styles.plant} />
-        </>
+        <div className={styles.deskRow}>
+          <div className={styles.desk} data-obj="seat" />
+          <div className={styles.desk} data-obj="seat" />
+          <div className={styles.desk} data-obj="seat" />
+        </div>
       );
     case "hall":
       return <div className={styles.seats} data-obj="seat" />;

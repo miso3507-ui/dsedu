@@ -41,7 +41,7 @@ export default function VillageClient() {
           avatar: me.avatar,
           fontFamily,
           start: spotOf(startId).door,
-          // [교육 장소 가 보기]로 왔으면 그 교육 층으로 바로 들어간다.
+          // [교육 장소로 이동하기]로 왔으면 그 교육 층으로 바로 들어간다.
           onEnter: (id) =>
             router.push(id === go && floor && /^\d{1,2}$/.test(floor) ? `/place/${id}?floor=${floor}` : `/place/${id}`),
         });
