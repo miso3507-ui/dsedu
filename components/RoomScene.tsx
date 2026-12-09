@@ -16,7 +16,7 @@ const SEATS: Partial<Record<RoomKind, { seat: Seat; y: number }>> = {
   meeting: { seat: "desk", y: 24 },
   classroom: { seat: "desk", y: 26 },
   hall: { seat: "chair", y: 12 },
-  cafe: { seat: "bench", y: 14 },
+  cafe: { seat: "stool", y: 14 },
   comics: { seat: "stool", y: 22 },
 };
 
@@ -72,6 +72,8 @@ export default function RoomScene({ kind, label, children, onOpen, onSay, others
     return () => clearTimeout(t);
   }, [drops]);
 
+  const taken = (p: string, x: number) => (others ?? []).some((o) => o.pose === p && Math.abs(o.x - x) < 7);
+
   function onTap(e: MouseEvent<HTMLElement>) {
     const target = e.target as HTMLElement;
     if (target.closest("button, a")) return;
@@ -88,11 +90,21 @@ export default function RoomScene({ kind, label, children, onOpen, onSay, others
     if (obj === "seat" && box && seat && pose.type !== "sit") {
       // 작은 가구(책상 하나)는 그 가운데, 넓은 가구(강당 의자 줄)는 누른 자리에 앉는다
       const cx = box.width < room.width * 0.45 ? box.left + box.width / 2 : e.clientX;
-      setPose({ type: "sit", x: pct(cx - room.left) });
+      const x = pct(cx - room.left);
+      // 다른 사람이 이미 앉은 자리는 비워 둔다 (여럿이 동시에 다른 자리에 앉는다)
+      if (taken("sit", x)) {
+        onSay?.("이미 다른 분이 앉아 있어요");
+        return;
+      }
+      setPose({ type: "sit", x });
       return;
     }
     if (obj === "bed" && box && pose.type !== "lie") {
       const cx = box.left + box.width / 2 - room.left;
+      if (taken("lie", (cx / room.width) * 100)) {
+        onSay?.("이미 다른 분이 누워 있어요");
+        return;
+      }
       const cy = box.top + box.height / 2 - room.top;
       setPose({
         type: "lie",
@@ -241,8 +253,12 @@ function floorItems(kind: RoomKind) {
         <>
           <div className={styles.counter} data-obj="cafe" />
           <div className={styles.roundTable} />
-          <div className={styles.cafeBench} data-obj="seat" />
-          <div className={styles.plant} />
+          <div className={styles.cafeChairs}>
+            <div className={styles.cafeChair} data-obj="seat" />
+            <div className={styles.cafeChair} data-obj="seat" />
+            <div className={styles.cafeChair} data-obj="seat" />
+          </div>
+          <div className={`${styles.plant} ${styles.homePlant}`} data-obj="plant" />
         </>
       );
     case "lodging":

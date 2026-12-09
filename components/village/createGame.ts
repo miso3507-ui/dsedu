@@ -232,6 +232,15 @@ class VillageScene extends Phaser.Scene {
     this.walkTo(best.bench.seat);
   }
 
+  /** 다른 사람이 이 벤치에 앉아 있나 */
+  private benchTaken(b: Bench) {
+    const c = center(b.at);
+    for (const p of this.peers.values()) {
+      if (p.pose === "sit" && Math.abs(p.c.x - c.x) < TILE / 2 && Math.abs(p.c.y - (c.y + 4)) < TILE / 2) return true;
+    }
+    return false;
+  }
+
   private sitOn(b: Bench) {
     const c = center(b.at);
     this.sitting = true;
@@ -388,6 +397,10 @@ class VillageScene extends Phaser.Scene {
     this.pendingSit = null;
     const bench = benchAt(tile);
     if (bench) {
+      if (this.benchTaken(bench)) {
+        this.greet("이미 다른 분이 앉아 있어요");
+        return;
+      }
       this.pendingTarget = null;
       this.pendingSit = bench;
       this.walkTo(bench.seat);
@@ -491,7 +504,8 @@ class VillageScene extends Phaser.Scene {
     this.pendingTarget = null;
     const bench = this.pendingSit;
     this.pendingSit = null;
-    if (bench) this.sitOn(bench);
+    if (bench && this.benchTaken(bench)) this.greet("이미 다른 분이 앉아 있어요");
+    else if (bench) this.sitOn(bench);
     if (this.pendingSwim) {
       this.pendingSwim = false;
       this.startSwim();
