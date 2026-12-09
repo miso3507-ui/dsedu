@@ -34,6 +34,8 @@ export type VillageController = {
   greet: (text: string) => void;
   /** 가장 가까운 벤치로 걸어가 앉는다 */
   sitNearestBench: () => void;
+  /** 연못 가로 걸어가 수영한다 */
+  swim: () => void;
 };
 
 const STEP_MS = 150;
@@ -63,6 +65,9 @@ class VillageScene extends Phaser.Scene {
   private pendingTarget: BuildingId | null = null;
   private pendingSit: Bench | null = null;
   private sitting = false;
+  private pendingSwim = false;
+  private swimTween: Phaser.Tweens.Tween | null = null;
+  private ripple: Phaser.GameObjects.Graphics | null = null;
   ready = false;
   queue: (() => void)[] = [];
 
@@ -217,7 +222,75 @@ class VillageScene extends Phaser.Scene {
     this.tweens.add({ targets: sprite, y: { from: -6, to: 0 }, duration: 160, ease: "Quad.Out" });
   }
 
+  /** 연못 둘레의 들어가는 칸 */
+  private static POND_EDGES: Point[] = [
+    { x: 9, y: 12 },
+    { x: 11, y: 10 },
+    { x: 11, y: 14 },
+  ];
+
+  swim() {
+    this.standUp();
+    this.pendingTarget = null;
+    this.pendingSit = null;
+    let best: { p: Point; steps: number } | null = null;
+    for (const p of VillageScene.POND_EDGES) {
+      const path = findPath(this.tile, p);
+      if (path && (!best || path.length < best.steps)) best = { p, steps: path.length };
+    }
+    if (!best) return;
+    this.pendingSwim = true;
+    this.walkTo(best.p);
+  }
+
+  private startSwim() {
+    const pond = { cx: 11 * TILE + TILE / 2, cy: 12 * TILE + TILE / 2 };
+    const sprite = this.player.list[0] as Phaser.GameObjects.Image;
+    // 물 위로 윗몸만 보이게 자르고, 물결을 그린다
+    sprite.setCrop(0, 0, 80, 58);
+    sprite.setY(10);
+    this.ripple = this.add.graphics();
+    this.ripple.fillStyle(0xffffff, 0.7);
+    this.ripple.fillEllipse(0, 2, 34, 9);
+    this.ripple.fillStyle(0x8fd3ee, 1);
+    this.ripple.fillEllipse(0, 2, 26, 5);
+    this.player.addAt(this.ripple, 1);
+    this.player.setDepth(pond.cy);
+    let lastX = this.player.x;
+    this.swimTween = this.tweens.addCounter({
+      from: 0,
+      to: 360,
+      duration: 7000,
+      repeat: -1,
+      onUpdate: (tw) => {
+        const a = Phaser.Math.DegToRad(tw.getValue() ?? 0);
+        const x = pond.cx + Math.cos(a) * 22;
+        const y = pond.cy + Math.sin(a) * 18;
+        sprite.setFlipX(x < lastX);
+        lastX = x;
+        this.player.setPosition(x, y);
+      },
+    });
+    this.greet("시원해요!");
+  }
+
+  private stopSwim() {
+    if (!this.swimTween) return;
+    this.swimTween.stop();
+    this.swimTween = null;
+    this.ripple?.destroy();
+    this.ripple = null;
+    const sprite = this.player.list[0] as Phaser.GameObjects.Image;
+    sprite.setCrop();
+    sprite.setY(0);
+    const c = center(this.tile);
+    this.player.setPosition(c.x, c.y);
+    this.player.setDepth(c.y);
+  }
+
   private standUp() {
+    this.stopSwim();
+    this.pendingSwim = false;
     if (!this.sitting) return;
     this.sitting = false;
     const c = center(this.tile);
@@ -376,6 +449,10 @@ class VillageScene extends Phaser.Scene {
     const bench = this.pendingSit;
     this.pendingSit = null;
     if (bench) this.sitOn(bench);
+    if (this.pendingSwim) {
+      this.pendingSwim = false;
+      this.startSwim();
+    }
     if (id) this.opts.onEnter(id);
   }
 
@@ -427,5 +504,6 @@ export function createVillageGame(parent: HTMLElement, opts: VillageOptions): Vi
     walkToBuilding: (id) => whenReady(() => scene.walkToBuilding(id)),
     greet: (text) => whenReady(() => scene.greet(text)),
     sitNearestBench: () => whenReady(() => scene.sitNearestBench()),
+    swim: () => whenReady(() => scene.swim()),
   };
 }

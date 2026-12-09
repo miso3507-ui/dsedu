@@ -305,7 +305,7 @@ function HallPlace({ me, building, courses }: { me: Me; building: "hq" | "traini
               scrollToTop("smooth");
             }}
           >
-            {seated ? "일어나기" : seat.seat === "desk" ? "책상에 앉기" : "의자에 앉기"}
+            {seated ? "일어나기" : { desk: "책상에 앉기", chair: "의자에 앉기", bench: "벤치에 앉기" }[seat.seat]}
           </ActivityButton>
         ) : null}
         {current.kind === "cafe" ? (

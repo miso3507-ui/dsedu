@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "check:db": "node scripts/check-db.mjs",
-    "test": "node --test lib/"
+    "test": "node --test lib/",
+    "add:course": "node scripts/add-course.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",

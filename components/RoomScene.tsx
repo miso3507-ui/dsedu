@@ -7,13 +7,14 @@ import styles from "./RoomScene.module.css";
 // 건물 안 방 그림. 층마다 가구만 다르다. (CSS로 직접 그림)
 // 바닥을 누르면 캐릭터가 그 자리로 걸어간다.
 
-export type Seat = "desk" | "chair";
+export type Seat = "desk" | "chair" | "bench";
 
 /** 방마다 앉는 자리 (left %, bottom %) */
 export const SEATS: Partial<Record<RoomKind, { seat: Seat; x: number; y: number }>> = {
   meeting: { seat: "desk", x: 50, y: 24 },
   classroom: { seat: "desk", x: 32, y: 24 },
   hall: { seat: "chair", x: 50, y: 12 },
+  cafe: { seat: "bench", x: 50, y: 14 },
 };
 
 type Pos = { x: number; y: number };
@@ -49,7 +50,7 @@ export default function RoomScene({ kind, label, children, seated, onStand }: Pr
       <div className={styles.floor}>{floorItems(kind)}</div>
       <div className={styles.me} style={{ left: `${shown.x}%`, bottom: `${shown.y}%` }}>
         {children}
-        {seat ? <div className={seat.seat === "desk" ? styles.deskFront : styles.chairFront} aria-hidden="true" /> : null}
+        {seat ? <div className={styles[`${seat.seat}Front`]} aria-hidden="true" /> : null}
       </div>
     </section>
   );
@@ -125,6 +126,7 @@ function floorItems(kind: RoomKind) {
         <>
           <div className={styles.counter} />
           <div className={styles.roundTable} />
+          <div className={styles.cafeBench} />
           <div className={styles.plant} />
         </>
       );

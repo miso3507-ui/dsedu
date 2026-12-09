@@ -1,0 +1,13 @@
+{
+  "title": "승진자 연수",
+  "starts_at": "2027-01-29T09:00:00+09:00",
+  "ends_at": "2027-01-29T17:00:00+09:00",
+  "building": "training",
+  "floor": 4,
+  "room": "4층 교육장",
+  "topic": null,
+  "pretask_title": null,
+  "pretask_url": null,
+  "pretask_due": null,
+  "meal": null
+}

@@ -122,6 +122,14 @@ export default function VillageClient() {
         >
           벤치에 앉기
         </ActivityButton>
+        <ActivityButton
+          onClick={() => {
+            setActivity(false);
+            gameRef.current?.swim();
+          }}
+        >
+          연못에서 수영하기
+        </ActivityButton>
       </ActivitySheet>
     </main>
   );
