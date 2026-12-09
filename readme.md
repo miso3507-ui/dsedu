@@ -57,3 +57,4 @@ GitHub 저장소의 main 브랜치에 올리면 Vercel이 자동으로 배포해
 - `PRD.md`: 무엇을 어떻게 만들지
 - `CLAUDE.md`: 개발 원칙
 - `current_status.md`: 지금까지 진행 상황
+- 연수원 1층 노래 3곡(아침 출근길, 느긋한 오후, 퇴근 행진곡): 이 프로젝트에서 직접 지은 곡. 음악 파일 없이 `lib/music.ts`가 Web Audio로 연주한다.

@@ -6,6 +6,8 @@ import Character from "@/components/Character";
 import CafeLibrary, { HeldIcon, type Held } from "@/components/CafeLibrary";
 import CourseCard from "@/components/CourseCard";
 import JoinBox from "@/components/JoinBox";
+import MusicBox from "@/components/MusicBox";
+import { stopMusic } from "@/lib/music";
 import ChatBar from "@/components/ChatBar";
 import RoomScene, { type RoomPose } from "@/components/RoomScene";
 import ActivitySheet, { ActivityButton } from "@/components/ActivitySheet";
@@ -197,10 +199,15 @@ function HallPlace({ me, building, courses }: { me: Me; building: "hq" | "traini
   const [floorNo, setFloorNo] = useState<number | null>(null);
   const [bubble, setBubble] = useBubble();
   const [held, setHeld] = useState<Held | null>(null);
-  const [sheet, setSheet] = useState<"cafe" | "library" | "pizza" | "comics" | null>(null);
+  const [sheet, setSheet] = useState<"cafe" | "library" | "pizza" | "comics" | "music" | null>(null);
   const closeSheet = useCallback(() => setSheet(null), []);
   const floors = FLOORS[building];
   const name = BUILDING_NAMES[building];
+  // 1층 전축에서 트는 노래. 층을 옮기거나 나가면 멈춘다
+  const [song, setSong] = useState<string | null>(null);
+  useEffect(() => {
+    return () => stopMusic();
+  }, [floorNo]);
   // 같은 층 사람들 (Realtime). 층을 고르기 전(로비)에는 아무 데도 들어가지 않는다
   const space = findFloor(building, floorNo) ? `${building}-${floorNo}` : null;
   const { peers, bubbles, update, say } = useSpace(space, me);
@@ -221,6 +228,7 @@ function HallPlace({ me, building, courses }: { me: Me; building: "hq" | "traini
   }, [building]);
 
   const choose = (f: number) => {
+    setSong(null);
     setFloorNo(f);
     setHeld(null);
     window.history.replaceState(null, "", `/place/${building}?floor=${f}`);
@@ -280,6 +288,7 @@ function HallPlace({ me, building, courses }: { me: Me; building: "hq" | "traini
         onOpen={setSheet}
         onSay={setBubble}
         onPose={onPose}
+        music={song !== null}
         others={peers.map((p) => ({
           id: p.id,
           x: p.x,
@@ -324,8 +333,18 @@ function HallPlace({ me, building, courses }: { me: Me; building: "hq" | "traini
         </div>
       </section>
 
-      <ActivitySheet open={sheet !== null} title={sheet === "library" ? "The Library" : sheet === "pizza" ? "피자" : sheet === "comics" ? "만화책 빌리기" : "카페"} onClose={closeSheet}>
-        {sheet ? (
+      <ActivitySheet open={sheet !== null} title={sheet === "library" ? "The Library" : sheet === "pizza" ? "피자" : sheet === "comics" ? "만화책 빌리기" : sheet === "music" ? "노래 듣기" : "카페"} onClose={closeSheet}>
+        {sheet === "music" ? (
+          <MusicBox
+            playing={song}
+            onChange={(id, message) => {
+              setSong(id);
+              setSheet(null);
+              if (message) setBubble(message);
+              scrollToTop("smooth");
+            }}
+          />
+        ) : sheet ? (
           <CafeLibrary
             show={sheet}
             onPick={(h, message) => {
@@ -355,7 +374,7 @@ function HallPlace({ me, building, courses }: { me: Me; building: "hq" | "traini
 const HINTS: Partial<Record<RoomKind, string>> = {
   home: "침대, 책상, 화분을 눌러 보세요",
   lodging: "반짝이는 침대를 누르면 누워요",
-  comics: "의자, 책장, 피자 가게를 눌러 보세요",
+  comics: "의자, 책장, 피자 가게, 전축을 눌러 보세요",
   meeting: "반짝이는 책상을 누르면 앉아요",
   classroom: "반짝이는 책상을 누르면 앉아요",
   hall: "반짝이는 의자를 누르면 앉아요",

@@ -96,3 +96,15 @@
   border-top: 22px solid #f2c94c;
   filter: drop-shadow(0 -3px 0 #c98f5a);
 }
+
+.noteIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #7b6cd9;
+  color: #fff;
+  font-size: 16px;
+}

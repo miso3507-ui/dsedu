@@ -21,7 +21,7 @@ const SEATS: Partial<Record<RoomKind, { seat: Seat; y: number }>> = {
 };
 
 /** 눌러서 쓰는 가구. cafe·library는 창을 여는 일이라 방 밖(부모)에서 처리한다 */
-export type RoomObject = "seat" | "bed" | "plant" | "cafe" | "library" | "pizza" | "comics";
+export type RoomObject = "seat" | "bed" | "plant" | "cafe" | "library" | "pizza" | "comics" | "music";
 
 type Rect = { left: number; top: number; width: number; height: number };
 
@@ -40,7 +40,9 @@ type Props = {
   label: string;
   children?: ReactNode;
   /** 카페 카운터·책장을 눌렀을 때 */
-  onOpen?: (obj: "cafe" | "library" | "pizza" | "comics") => void;
+  onOpen?: (obj: "cafe" | "library" | "pizza" | "comics" | "music") => void;
+  /** 전축에서 노래가 나오는 중 (음표가 떠오른다) */
+  music?: boolean;
   /** 캐릭터 말풍선 */
   onSay?: (text: string) => void;
   /** 같은 층의 다른 사람들 */
@@ -49,7 +51,7 @@ type Props = {
   onPose?: (p: RoomPose) => void;
 };
 
-export default function RoomScene({ kind, label, children, onOpen, onSay, others, onPose }: Props) {
+export default function RoomScene({ kind, label, children, onOpen, onSay, others, onPose, music }: Props) {
   const [pose, setPose] = useState<Pose>({ type: "stand", x: 50, y: 10 });
   const [water, setWater] = useState(0);
   const [drops, setDrops] = useState(false);
@@ -83,7 +85,7 @@ export default function RoomScene({ kind, label, children, onOpen, onSay, others
     const obj = objEl?.dataset.obj as RoomObject | undefined;
     const box = objEl?.getBoundingClientRect();
 
-    if (obj === "cafe" || obj === "library" || obj === "pizza" || obj === "comics") {
+    if (obj === "cafe" || obj === "library" || obj === "pizza" || obj === "comics" || obj === "music") {
       onOpen?.(obj);
       return;
     }
@@ -143,7 +145,20 @@ export default function RoomScene({ kind, label, children, onOpen, onSay, others
 
   return (
     <section className={`${styles.room} ${styles[kind]}`} aria-label={label} onClick={onTap}>
-      <div className={styles.wall}>{wallItems(kind)}</div>
+      <div className={styles.wall}>
+        {wallItems(kind)}
+        {kind === "comics" ? (
+          <div className={styles.jukebox} data-obj="music">
+            {music ? (
+              <div className={styles.musicNotes} aria-hidden="true">
+                <span>♪</span>
+                <span>♫</span>
+                <span>♪</span>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
       <div className={styles.floor} style={{ "--plant-scale": growth } as CSSProperties}>
         {floorItems(kind)}
         {drops ? <div className={styles.drops} aria-hidden="true" /> : null}
