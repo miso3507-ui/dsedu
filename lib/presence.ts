@@ -1,0 +1,168 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { RealtimeChannel } from "@supabase/supabase-js";
+import { getBrowserSupabase } from "@/lib/supabase/client";
+import type { Avatar } from "@/lib/storage";
+
+// (3-b) 같은 공간(마을 또는 건물·층) 사람 보기와 인사·채팅.
+// Supabase Realtime Presence(누가 어디 있는지)와 Broadcast(말풍선)를 쓴다. DB에는 아무것도 저장하지 않는다.
+
+export type Pose = "stand" | "sit" | "lie" | "swim";
+export type HeldShare = { kind: "cup" | "book" | "pizza"; color: string } | null;
+
+/** 남에게 보내는 내 상태. 마을은 x·y가 지도 픽셀, 방은 x·y가 % */
+export type PeerState = {
+  nickname: string;
+  avatar: Avatar;
+  x: number;
+  y: number;
+  pose: Pose;
+  held: HeldShare;
+};
+
+export type Peer = PeerState & { id: string };
+
+export const CHAT_MAX = 40;
+const TRACK_MS = 250;
+const BUBBLE_MS = 4000;
+
+function sessionId(): string {
+  // 탭마다 다른 값. 사람을 알아보는 값이 아니고 새로고침하면 바뀐다.
+  return Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+}
+
+const clean = (s: unknown, max: number) =>
+  typeof s === "string" ? s.replace(/\s+/g, " ").trim().slice(0, max) : "";
+
+function validState(v: unknown): v is PeerState {
+  const s = v as PeerState;
+  return (
+    !!s &&
+    typeof s.nickname === "string" &&
+    !!s.avatar &&
+    Number.isFinite(s.x) &&
+    Number.isFinite(s.y) &&
+    ["stand", "sit", "lie", "swim"].includes(s.pose)
+  );
+}
+
+/**
+ * space가 null이면 아무 데도 들어가지 않는다 (My홈 등).
+ * update로 내 위치를 알리고, say로 말풍선을 보낸다. 받은 말풍선은 bubbles[id]에 4초 동안 있다.
+ */
+export function useSpace(
+  space: string | null,
+  me: { nickname: string; avatar: Avatar } | null,
+  onSay?: (id: string, text: string) => void,
+) {
+  const [peers, setPeers] = useState<Peer[]>([]);
+  const [bubbles, setBubbles] = useState<Record<string, string>>({});
+  const [online, setOnline] = useState(false);
+  const channelRef = useRef<RealtimeChannel | null>(null);
+  const stateRef = useRef<PeerState | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const idRef = useRef<string>("");
+  const onSayRef = useRef(onSay);
+  useEffect(() => {
+    onSayRef.current = onSay;
+  }, [onSay]);
+  const meRef = useRef(me);
+  useEffect(() => {
+    meRef.current = me;
+  }, [me]);
+  const ready = me !== null;
+
+  useEffect(() => {
+    if (!space || !ready) return;
+    if (!idRef.current) idRef.current = sessionId();
+    const myId = idRef.current;
+    let channel: RealtimeChannel;
+    try {
+      channel = getBrowserSupabase().channel(`dsd:${space}`, {
+        config: { presence: { key: myId }, broadcast: { self: false } },
+      });
+    } catch (err) {
+      console.error("[presence]", err);
+      return;
+    }
+    channelRef.current = channel;
+
+    channel
+      .on("presence", { event: "sync" }, () => {
+        const state = channel.presenceState<PeerState>();
+        const list: Peer[] = [];
+        for (const [id, metas] of Object.entries(state)) {
+          if (id === myId) continue;
+          const last = metas[metas.length - 1];
+          if (validState(last)) {
+            list.push({
+              id,
+              nickname: clean(last.nickname, 10) || "이웃",
+              avatar: last.avatar,
+              x: last.x,
+              y: last.y,
+              pose: last.pose,
+              held: last.held ?? null,
+            });
+          }
+        }
+        setPeers(list);
+      })
+      .on("broadcast", { event: "say" }, ({ payload }) => {
+        const id = typeof payload?.id === "string" ? payload.id : "";
+        const text = clean(payload?.text, CHAT_MAX);
+        if (!id || !text) return;
+        onSayRef.current?.(id, text);
+        setBubbles((b) => ({ ...b, [id]: text }));
+        setTimeout(() => {
+          setBubbles((b) => {
+            if (b[id] !== text) return b;
+            const next = { ...b };
+            delete next[id];
+            return next;
+          });
+        }, BUBBLE_MS);
+      })
+      .subscribe((status) => {
+        if (status === "SUBSCRIBED") {
+          setOnline(true);
+          if (stateRef.current) channel.track(stateRef.current);
+        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+          setOnline(false);
+        }
+      });
+
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+      timerRef.current = null;
+      channelRef.current = null;
+      setOnline(false);
+      setPeers([]);
+      setBubbles({});
+      stateRef.current = null;
+      getBrowserSupabase().removeChannel(channel);
+    };
+  }, [space, ready]);
+
+  /** 내 상태를 바꿔 알린다. 처음 위치를 알기 전에는 남에게 보이지 않는다. 0.25초에 한 번으로 모은다 */
+  const update = useCallback((patch: Partial<PeerState>) => {
+    const m = meRef.current;
+    if (!m) return;
+    stateRef.current = { x: 0, y: 0, pose: "stand", held: null, ...stateRef.current, ...patch, nickname: m.nickname, avatar: m.avatar };
+    if (timerRef.current) return;
+    timerRef.current = setTimeout(() => {
+      timerRef.current = null;
+      if (stateRef.current) channelRef.current?.track(stateRef.current);
+    }, TRACK_MS);
+  }, []);
+
+  /** 같은 공간 사람들에게 말풍선을 보낸다 (내 화면 말풍선은 부르는 쪽이 띄운다) */
+  const say = useCallback((text: string) => {
+    const t = clean(text, CHAT_MAX);
+    if (!t) return;
+    channelRef.current?.send({ type: "broadcast", event: "say", payload: { id: idRef.current, text: t } });
+  }, []);
+
+  return { peers, bubbles, online, update, say };
+}

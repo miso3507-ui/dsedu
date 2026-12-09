@@ -28,7 +28,12 @@ type Rect = { left: number; top: number; width: number; height: number };
 type Pose =
   | { type: "stand"; x: number; y: number }
   | { type: "sit"; x: number }
-  | { type: "lie"; x: number; bottomPx: number; blanket: Rect };
+  | { type: "lie"; x: number; y: number; bottomPx: number; blanket: Rect };
+
+/** 같은 층의 다른 사람 (자리·자세만 받아 그린다) */
+export type RoomOther = { id: string; x: number; y: number; pose: string; node: ReactNode };
+/** 내 자리·자세를 알릴 때. x·y는 방 안 % */
+export type RoomPose = { x: number; y: number; pose: "stand" | "sit" | "lie" };
 
 type Props = {
   kind: RoomKind;
@@ -38,9 +43,13 @@ type Props = {
   onOpen?: (obj: "cafe" | "library" | "pizza") => void;
   /** 캐릭터 말풍선 */
   onSay?: (text: string) => void;
+  /** 같은 층의 다른 사람들 */
+  others?: RoomOther[];
+  /** 내 자리·자세가 바뀔 때 */
+  onPose?: (p: RoomPose) => void;
 };
 
-export default function RoomScene({ kind, label, children, onOpen, onSay }: Props) {
+export default function RoomScene({ kind, label, children, onOpen, onSay, others, onPose }: Props) {
   const [pose, setPose] = useState<Pose>({ type: "stand", x: 50, y: 10 });
   const [water, setWater] = useState(0);
   const [drops, setDrops] = useState(false);
@@ -50,6 +59,12 @@ export default function RoomScene({ kind, label, children, onOpen, onSay }: Prop
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setWater(getPlantWater());
   }, []);
+
+  useEffect(() => {
+    if (pose.type === "stand") onPose?.({ x: pose.x, y: pose.y, pose: "stand" });
+    else if (pose.type === "sit") onPose?.({ x: pose.x, y: seat?.y ?? 20, pose: "sit" });
+    else onPose?.({ x: pose.x, y: pose.y, pose: "lie" });
+  }, [pose, seat, onPose]);
 
   useEffect(() => {
     if (!drops) return;
@@ -82,6 +97,7 @@ export default function RoomScene({ kind, label, children, onOpen, onSay }: Prop
       setPose({
         type: "lie",
         x: (cx / room.width) * 100,
+        y: ((room.height - cy - 28) / room.height) * 100,
         bottomPx: room.height - cy - 28,
         // 이불: 베개 쪽(왼쪽)을 빼고 덮는다
         blanket: { left: box.left - room.left + 34, top: box.top - room.top + 4, width: box.width - 38, height: box.height - 8 },
@@ -120,6 +136,16 @@ export default function RoomScene({ kind, label, children, onOpen, onSay }: Prop
         {floorItems(kind)}
         {drops ? <div className={styles.drops} aria-hidden="true" /> : null}
       </div>
+      {(others ?? []).map((o) => (
+        <div
+          key={o.id}
+          className={`${styles.me} ${styles.other} ${o.pose === "lie" ? styles.lying : ""}`}
+          style={{ left: `${o.x}%`, bottom: `${o.y}%` }}
+        >
+          {o.node}
+          {o.pose === "sit" && seat ? <div className={styles[`${seat.seat}Front`]} aria-hidden="true" /> : null}
+        </div>
+      ))}
       <div className={`${styles.me} ${pose.type === "lie" ? styles.lying : ""}`} style={meStyle}>
         {children}
         {pose.type === "sit" && seat ? <div className={styles[`${seat.seat}Front`]} aria-hidden="true" /> : null}

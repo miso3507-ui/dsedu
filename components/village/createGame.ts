@@ -26,7 +26,12 @@ export type VillageOptions = {
   fontFamily: string;
   start: Point;
   onEnter: (id: BuildingId) => void;
+  /** 내 위치·자세가 바뀔 때 (동료에게 알리기) */
+  onState?: (s: { x: number; y: number; pose: "stand" | "sit" | "swim" }) => void;
 };
+
+/** 마을에 보이는 다른 사람 */
+export type VillagePeer = { id: string; nickname: string; avatar: Avatar; x: number; y: number; pose: string };
 
 export type VillageController = {
   destroy: () => void;
@@ -36,6 +41,10 @@ export type VillageController = {
   sitNearestBench: () => void;
   /** 연못 가로 걸어가 수영한다 */
   swim: () => void;
+  /** 같은 마을 사람들을 그린다 (없어진 사람은 지운다) */
+  setPeers: (peers: VillagePeer[]) => void;
+  /** 다른 사람 머리 위에 말풍선 */
+  sayPeer: (id: string, text: string) => void;
 };
 
 const STEP_MS = 150;
@@ -60,7 +69,6 @@ class VillageScene extends Phaser.Scene {
   private player!: Phaser.GameObjects.Container;
   private tile: Point;
   private walking: Phaser.Tweens.TweenChain | null = null;
-  private bubble: Phaser.GameObjects.Container | null = null;
   private marker!: Phaser.GameObjects.Graphics;
   /** 걸어갈 길에 찍는 점 (남은 칸만) */
   private trail!: Phaser.GameObjects.Graphics;
@@ -70,6 +78,8 @@ class VillageScene extends Phaser.Scene {
   private pendingSwim = false;
   private swimTween: Phaser.Tweens.Tween | null = null;
   private ripple: Phaser.GameObjects.Graphics | null = null;
+  private peers = new Map<string, { c: Phaser.GameObjects.Container; sprite: Phaser.GameObjects.Image; pose: string; swim: Phaser.Tweens.Tween | null; ripple: Phaser.GameObjects.Graphics | null }>();
+  private bubbles = new Map<Phaser.GameObjects.Container, Phaser.GameObjects.Container>();
   ready = false;
   queue: (() => void)[] = [];
 
@@ -93,16 +103,7 @@ class VillageScene extends Phaser.Scene {
     this.trail = this.add.graphics().setDepth(1);
 
     const pos = center(this.tile);
-    const sprite = this.add.image(0, 0, "me").setScale(0.5).setOrigin(0.5, 0.85);
-    const name = this.add
-      .text(0, 14, this.opts.nickname, this.textStyle(15))
-      .setOrigin(0.5, 0)
-      .setResolution(2);
-    const nameBg = this.add.graphics();
-    nameBg.fillStyle(COLORS.bubble, 0.95);
-    nameBg.fillRoundedRect(-name.width / 2 - 8, 13, name.width + 16, name.height + 2, 10);
-    this.player = this.add.container(pos.x, pos.y, [sprite, nameBg, name]);
-    this.player.setDepth(pos.y);
+    this.player = this.makeCharacter("me", this.opts.nickname, pos.x, pos.y);
 
     const cam = this.cameras.main;
     cam.setBounds(0, 0, COLS * TILE, ROWS * TILE);
@@ -115,7 +116,23 @@ class VillageScene extends Phaser.Scene {
     });
 
     this.ready = true;
+    this.report();
     for (const fn of this.queue.splice(0)) fn();
+  }
+
+  private makeCharacter(texture: string, nickname: string, x: number, y: number) {
+    const sprite = this.add.image(0, 0, texture).setScale(0.5).setOrigin(0.5, 0.85);
+    const name = this.add.text(0, 14, nickname, this.textStyle(15)).setOrigin(0.5, 0).setResolution(2);
+    const nameBg = this.add.graphics();
+    nameBg.fillStyle(COLORS.bubble, 0.95);
+    nameBg.fillRoundedRect(-name.width / 2 - 8, 13, name.width + 16, name.height + 2, 10);
+    return this.add.container(x, y, [sprite, nameBg, name]).setDepth(y);
+  }
+
+  /** 내 위치·자세를 알린다 */
+  private report() {
+    const pose = this.swimTween ? "swim" : this.sitting ? "sit" : "stand";
+    this.opts.onState?.({ x: Math.round(this.player.x), y: Math.round(this.player.y), pose });
   }
 
   private textStyle(size: number): Phaser.Types.GameObjects.Text.TextStyle {
@@ -223,6 +240,7 @@ class VillageScene extends Phaser.Scene {
     const sprite = this.player.list[0] as Phaser.GameObjects.Image;
     sprite.setFlipX(false);
     this.tweens.add({ targets: sprite, y: { from: -6, to: 0 }, duration: 160, ease: "Quad.Out" });
+    this.report();
   }
 
   /** 연못 둘레의 들어가는 칸 */
@@ -275,6 +293,7 @@ class VillageScene extends Phaser.Scene {
       },
     });
     this.greet("시원해요!");
+    this.report();
   }
 
   private stopSwim() {
@@ -289,6 +308,7 @@ class VillageScene extends Phaser.Scene {
     const c = center(this.tile);
     this.player.setPosition(c.x, c.y);
     this.player.setDepth(c.y);
+    this.report();
   }
 
   private standUp() {
@@ -299,6 +319,7 @@ class VillageScene extends Phaser.Scene {
     const c = center(this.tile);
     this.player.setPosition(c.x, c.y);
     this.player.setDepth(c.y);
+    this.report();
   }
 
   private drawBuildings() {
@@ -426,6 +447,7 @@ class VillageScene extends Phaser.Scene {
           onComplete: () => {
             this.tile = p;
             this.drawTrail(path.slice(path.indexOf(p) + 1));
+            this.report();
           },
         };
       }),
@@ -478,23 +500,118 @@ class VillageScene extends Phaser.Scene {
   }
 
   greet(text: string) {
-    this.bubble?.destroy();
+    this.showBubble(this.player, text);
+  }
+
+  private showBubble(target: Phaser.GameObjects.Container, text: string) {
+    this.bubbles.get(target)?.destroy();
     const label = this.add.text(0, 0, text, this.textStyle(16)).setOrigin(0.5).setResolution(2);
+    label.setWordWrapWidth(180, true);
     const bg = this.add.graphics();
     const w = label.width + 24;
     const h = label.height + 12;
     bg.fillStyle(0xffffff, 1);
     bg.fillRoundedRect(-w / 2, -h / 2, w, h, 14);
     bg.fillTriangle(-6, h / 2 - 1, 6, h / 2 - 1, 0, h / 2 + 7);
-    this.bubble = this.add.container(0, -48, [bg, label]);
-    this.player.add(this.bubble);
-    this.bubble.setScale(0.6);
-    this.tweens.add({ targets: this.bubble, scale: 1, duration: 180, ease: "Back.Out" });
-    const bubble = this.bubble;
-    this.time.delayedCall(3000, () => {
+    const bubble = this.add.container(0, -40 - h / 2, [bg, label]);
+    target.add(bubble);
+    this.bubbles.set(target, bubble);
+    bubble.setScale(0.6);
+    this.tweens.add({ targets: bubble, scale: 1, duration: 180, ease: "Back.Out" });
+    this.time.delayedCall(4000, () => {
       bubble.destroy();
-      if (this.bubble === bubble) this.bubble = null;
+      if (this.bubbles.get(target) === bubble) this.bubbles.delete(target);
     });
+  }
+
+  private textureFor(avatar: Avatar, onReady: (key: string) => void) {
+    const key = `av-${avatar.shirt}-${avatar.hair}`;
+    if (this.textures.exists(key)) return onReady(key);
+    this.load.once(`filecomplete-svg-${key}`, () => onReady(key));
+    this.load.svg(key, avatarDataUri(avatar), { width: 80, height: 92 });
+    this.load.start();
+  }
+
+  setPeers(list: VillagePeer[]) {
+    const seen = new Set<string>();
+    for (const p of list) {
+      seen.add(p.id);
+      let peer = this.peers.get(p.id);
+      if (!peer) {
+        const c = this.makeCharacter("me", p.nickname, p.x, p.y);
+        const sprite = c.list[0] as Phaser.GameObjects.Image;
+        sprite.setVisible(false);
+        this.textureFor(p.avatar, (key) => {
+          if (!sprite.active) return;
+          sprite.setTexture(key).setVisible(true);
+        });
+        peer = { c, sprite, pose: "stand", swim: null, ripple: null };
+        this.peers.set(p.id, peer);
+      }
+      this.applyPeer(peer, p);
+    }
+    for (const [id, peer] of this.peers) {
+      if (seen.has(id)) continue;
+      peer.swim?.stop();
+      peer.c.destroy();
+      this.peers.delete(id);
+    }
+  }
+
+  private applyPeer(
+    peer: { c: Phaser.GameObjects.Container; sprite: Phaser.GameObjects.Image; pose: string; swim: Phaser.Tweens.Tween | null; ripple: Phaser.GameObjects.Graphics | null },
+    p: VillagePeer,
+  ) {
+    if (p.pose === "swim") {
+      if (peer.swim) return;
+      // 헤엄은 각자 화면에서 연못을 빙글빙글 도는 것으로 보인다
+      const pond = { cx: 11 * TILE + TILE / 2, cy: 12 * TILE + TILE / 2 };
+      peer.sprite.setCrop(0, 0, 80, 58).setY(10);
+      peer.ripple = this.add.graphics();
+      peer.ripple.fillStyle(0xffffff, 0.7);
+      peer.ripple.fillEllipse(0, 2, 34, 9);
+      peer.ripple.fillStyle(0x8fd3ee, 1);
+      peer.ripple.fillEllipse(0, 2, 26, 5);
+      peer.c.addAt(peer.ripple, 1);
+      peer.c.setDepth(pond.cy);
+      const start = Math.random() * 360;
+      peer.swim = this.tweens.addCounter({
+        from: start,
+        to: start + 360,
+        duration: 7000,
+        repeat: -1,
+        onUpdate: (tw) => {
+          const a = Phaser.Math.DegToRad(tw.getValue() ?? 0);
+          peer.c.setPosition(pond.cx + Math.cos(a) * 22, pond.cy + Math.sin(a) * 18);
+        },
+      });
+      peer.pose = "swim";
+      return;
+    }
+    if (peer.swim) {
+      peer.swim.stop();
+      peer.swim = null;
+      peer.ripple?.destroy();
+      peer.ripple = null;
+      peer.sprite.setCrop().setY(0);
+    }
+    if (p.x !== peer.c.x) peer.sprite.setFlipX(p.x < peer.c.x);
+    peer.pose = p.pose;
+    const depth = p.pose === "sit" ? p.y - 4 : p.y;
+    this.tweens.killTweensOf(peer.c);
+    this.tweens.add({
+      targets: peer.c,
+      x: p.x,
+      y: p.y,
+      duration: 240,
+      ease: "Linear",
+      onUpdate: () => peer.c.setDepth(depth),
+    });
+  }
+
+  sayPeer(id: string, text: string) {
+    const peer = this.peers.get(id);
+    if (peer) this.showBubble(peer.c, text);
   }
 }
 
@@ -526,5 +643,7 @@ export function createVillageGame(parent: HTMLElement, opts: VillageOptions): Vi
     greet: (text) => whenReady(() => scene.greet(text)),
     sitNearestBench: () => whenReady(() => scene.sitNearestBench()),
     swim: () => whenReady(() => scene.swim()),
+    setPeers: (peers) => whenReady(() => scene.setPeers(peers)),
+    sayPeer: (id, text) => whenReady(() => scene.sayPeer(id, text)),
   };
 }

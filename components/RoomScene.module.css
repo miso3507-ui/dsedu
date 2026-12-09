@@ -528,3 +528,9 @@
   box-shadow: 0 6px 0 -2px #8a6244;
   pointer-events: none;
 }
+
+/* 같은 층의 다른 사람: 나보다 한 칸 뒤에, 눌러도 내 걷기를 막지 않게 */
+.other {
+  z-index: 1;
+  pointer-events: none;
+}

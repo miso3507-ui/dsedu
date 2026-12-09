@@ -6,12 +6,14 @@ import Character from "@/components/Character";
 import CafeLibrary, { HeldIcon, type Held } from "@/components/CafeLibrary";
 import CourseCard from "@/components/CourseCard";
 import JoinBox from "@/components/JoinBox";
-import RoomScene from "@/components/RoomScene";
+import ChatBar from "@/components/ChatBar";
+import RoomScene, { type RoomPose } from "@/components/RoomScene";
 import ActivitySheet, { ActivityButton } from "@/components/ActivitySheet";
 import { useCourses } from "@/components/useCourses";
 import { useMe, type Me } from "@/components/useNickname";
 import { BUILDING_NAMES, FLOORS, findFloor, type BuildingId, type Floor, type RoomKind } from "@/lib/buildings";
 import type { PublicCourse } from "@/lib/courses";
+import { useSpace } from "@/lib/presence";
 import { getJoinedCourseIds, getNotifyState, getPretaskDone, setPretaskDone, STORAGE_EVENT } from "@/lib/storage";
 import styles from "./place.module.css";
 
@@ -199,6 +201,17 @@ function HallPlace({ me, building, courses }: { me: Me; building: "hq" | "traini
   const closeSheet = useCallback(() => setSheet(null), []);
   const floors = FLOORS[building];
   const name = BUILDING_NAMES[building];
+  // 같은 층 사람들 (Realtime). 층을 고르기 전(로비)에는 아무 데도 들어가지 않는다
+  const space = findFloor(building, floorNo) ? `${building}-${floorNo}` : null;
+  const { peers, bubbles, update, say } = useSpace(space, me);
+  const onPose = useCallback((p: RoomPose) => update({ x: p.x, y: p.y, pose: p.pose }), [update]);
+  useEffect(() => {
+    update({ held });
+  }, [held, update]);
+  const talk = (text: string) => {
+    setBubble(text);
+    say(text);
+  };
 
   // ?floor=3 으로 들어오면 층 고르기를 건너뛴다.
   useEffect(() => {
@@ -266,6 +279,22 @@ function HallPlace({ me, building, courses }: { me: Me; building: "hq" | "traini
         label={`${name} ${current.floor}층 ${current.name}`}
         onOpen={setSheet}
         onSay={setBubble}
+        onPose={onPose}
+        others={peers.map((p) => ({
+          id: p.id,
+          x: p.x,
+          y: p.y,
+          pose: p.pose,
+          node: (
+            <Character
+              nickname={p.nickname}
+              avatar={p.avatar}
+              bubble={bubbles[p.id] ?? null}
+              size={48}
+              held={p.held ? <HeldIcon held={p.held} /> : null}
+            />
+          ),
+        }))}
       >
         <Character
           nickname={me.nickname}
@@ -285,7 +314,11 @@ function HallPlace({ me, building, courses }: { me: Me; building: "hq" | "traini
           {status !== "error" ? here.map((c) => <CourseCard key={c.id} course={c} expanded />) : null}
         </div>
         <div className={styles.greet}>
-          <button type="button" className="btn btnLight" onClick={() => setBubble("안녕하세요!")}>
+          <p className={styles.people}>
+            {peers.length > 0 ? `이 층에 지금 ${peers.length + 1}명이 있어요` : "이 층에는 지금 나 혼자예요"}
+          </p>
+          <ChatBar onSend={talk} />
+          <button type="button" className="btn btnLight" onClick={() => talk("안녕하세요!")}>
             인사하기
           </button>
         </div>

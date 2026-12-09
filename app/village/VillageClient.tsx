@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import ChatBar from "@/components/ChatBar";
 import { useMe } from "@/components/useNickname";
 import { isBuildingId, type BuildingId } from "@/lib/buildings";
 import { hasSeenIntro, markIntroSeen } from "@/lib/storage";
+import { useSpace } from "@/lib/presence";
 import { spotOf } from "@/lib/village-map";
 import type { VillageController } from "@/components/village/createGame";
 import styles from "./village.module.css";
@@ -20,6 +22,17 @@ export default function VillageClient() {
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [intro, setIntro] = useState(false);
   const [going, setGoing] = useState<BuildingId | null>(null);
+  // 같은 마을 사람들 (Realtime). 받은 말풍선은 지도 위 그 사람 머리 위에 띄운다
+  const onPeerSay = useCallback((id: string, text: string) => gameRef.current?.sayPeer(id, text), []);
+  const { peers, update, say } = useSpace("village", me, onPeerSay);
+  const updateRef = useRef(update);
+  useEffect(() => {
+    updateRef.current = update;
+  }, [update]);
+
+  useEffect(() => {
+    gameRef.current?.setPeers(peers);
+  }, [peers, status]);
 
   useEffect(() => {
     if (!me || !hostRef.current) return;
@@ -44,6 +57,7 @@ export default function VillageClient() {
           avatar: me.avatar,
           fontFamily,
           start: spotOf(startId).door,
+          onState: (s) => updateRef.current({ x: s.x, y: s.y, pose: s.pose, held: null }),
           // [교육 장소로 이동하기]로 왔으면 그 교육 층으로 바로 들어간다.
           onEnter: (id) =>
             router.push(id === go && floor && /^\d{1,2}$/.test(floor) ? `/place/${id}?floor=${floor}` : `/place/${id}`),
@@ -79,11 +93,17 @@ export default function VillageClient() {
 
   if (!me) return <main className={styles.main} />;
 
+  // 내 머리 위에 띄우고 같은 마을 사람들에게도 보낸다
+  function talk(text: string) {
+    gameRef.current?.greet(text);
+    say(text);
+  }
+
   return (
     <main className={styles.main}>
       <header className={styles.topbar}>
         <span className={styles.place}>마을</span>
-        <span className={styles.count}>지금 나 혼자예요</span>
+        <span className={styles.count}>{peers.length > 0 ? `지금 ${peers.length + 1}명이 있어요` : "지금 나 혼자예요"}</span>
       </header>
 
       <div className={styles.stage} onPointerDown={() => setGoing(null)}>
@@ -110,12 +130,15 @@ export default function VillageClient() {
       </div>
 
       <footer className={styles.bottombar}>
-        <button type="button" className="btn btnLight" onClick={() => gameRef.current?.greet("안녕하세요!")}>
-          인사하기
-        </button>
-        <button type="button" className="btn" onClick={() => gameRef.current?.walkToBuilding("home")}>
-          My홈
-        </button>
+        <ChatBar onSend={talk} />
+        <div className={styles.buttons}>
+          <button type="button" className="btn btnLight" onClick={() => talk("안녕하세요!")}>
+            인사하기
+          </button>
+          <button type="button" className="btn" onClick={() => gameRef.current?.walkToBuilding("home")}>
+            My홈
+          </button>
+        </div>
       </footer>
 
     </main>
