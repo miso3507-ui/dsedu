@@ -47,48 +47,105 @@ function validState(v: unknown): v is PeerState {
   );
 }
 
+/** 이 탭의 presence 이름. 화면을 옮겨도 같은 값이라 다시 붙을 때 같은 사람으로 보인다 (새로고침하면 바뀐다) */
+const TAB_ID = typeof window === "undefined" ? "" : sessionId();
+
+type Listener = {
+  sync: (state: Record<string, PeerState[]>) => void;
+  say: (payload: { id?: unknown; text?: unknown } | undefined) => void;
+  status: (online: boolean) => void;
+};
+
+type Hub = {
+  ch: RealtimeChannel;
+  listeners: Set<Listener>;
+  online: boolean;
+  tracked: PeerState | null;
+  idleTimer: ReturnType<typeof setTimeout> | null;
+};
+
 /**
- * supabase-js는 같은 이름 채널이 남아 있으면 새로 만들지 않고 그걸 돌려준다.
- * 화면을 옮기거나 화면이 두 번 열릴 때 닫히는(닫힐) 채널을 돌려받으면 조용히 끊겨 남에게 안 보이고 움직임도 안 간다.
- * 그래서 같은 이름 채널은 열기·닫기를 차례대로 하고, 열 때 남은 것을 먼저 닫는다.
+ * 공간마다 채널을 하나만 열어 두고 화면들이 거기에 붙었다 뗐다 한다. 채널은 닫지 않는다.
+ * supabase-js는 같은 이름 채널을 이름으로만 구분해서, 닫고 다시 열면(화면 이동·두 번 열림)
+ * 닫히는 채널이 새 채널까지 지워 조용히 끊기고 서로 움직임이 안 보였다.
+ * 화면을 떠나면 untrack만 해서 남에게 안 보이게 한다.
  */
-const locks = new Map<string, Promise<unknown>>();
+const hubs = new Map<string, Hub>();
 
-/** 같은 이름 채널의 열기·닫기를 한 줄로 세워 차례대로 한다 */
-function inOrder<T>(topic: string, fn: () => Promise<T>): Promise<T> {
-  const prev = locks.get(topic) ?? Promise.resolve();
-  const next = prev.then(fn, fn);
-  locks.set(
-    topic,
-    next.catch(() => undefined),
-  );
-  return next;
-}
-
-/** 남아 있는 같은 이름 채널을 다 닫고 새로 연다. ready(ch)는 차례 안에서 불러 구독까지 마친다 */
-function openChannel(
-  name: string,
-  opts: Parameters<ReturnType<typeof getBrowserSupabase>["channel"]>[1],
-  ready: (ch: RealtimeChannel) => void,
-): Promise<RealtimeChannel> {
-  const topic = `realtime:${name}`;
-  return inOrder(topic, async () => {
-    const sb = getBrowserSupabase();
-    for (const c of sb.getChannels()) {
-      if (c.topic === topic) await sb.removeChannel(c);
-    }
-    const ch = sb.channel(name, opts);
-    ready(ch);
-    return ch;
+function hubFor(name: string): Hub {
+  const found = hubs.get(name);
+  if (found) return found;
+  const ch = getBrowserSupabase().channel(name, {
+    config: { presence: { key: TAB_ID }, broadcast: { self: false } },
   });
+  const hub: Hub = { ch, listeners: new Set(), online: false, tracked: null, idleTimer: null };
+  hubs.set(name, hub);
+  ch.on("presence", { event: "sync" }, () => {
+    const state = ch.presenceState<PeerState>();
+    for (const l of hub.listeners) l.sync(state);
+  })
+    .on("broadcast", { event: "say" }, ({ payload }) => {
+      for (const l of hub.listeners) l.say(payload);
+    })
+    .subscribe((status) => {
+      if (status === "SUBSCRIBED") {
+        hub.online = true;
+        // 다시 연결되면 내 자리를 다시 알린다
+        if (hub.tracked) void ch.track(hub.tracked);
+      } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+        hub.online = false;
+      } else return;
+      for (const l of hub.listeners) l.status(hub.online);
+    });
+  return hub;
 }
 
-function closeChannel(ch: RealtimeChannel) {
-  void inOrder(ch.topic, async () => {
-    const sb = getBrowserSupabase();
-    // 이미 다음 화면이 같은 이름으로 새로 열었으면 그건 건드리지 않는다
-    if (sb.getChannels().includes(ch)) await sb.removeChannel(ch);
-  }).catch(() => undefined);
+function attach(name: string, l: Listener) {
+  const hub = hubFor(name);
+  if (hub.idleTimer) clearTimeout(hub.idleTimer);
+  hub.idleTimer = null;
+  hub.listeners.add(l);
+  l.status(hub.online);
+  if (hub.online) l.sync(hub.ch.presenceState<PeerState>());
+  return {
+    track(state: PeerState) {
+      hub.tracked = state;
+      if (hub.online) void hub.ch.track(state);
+    },
+    send(text: string) {
+      void hub.ch.send({ type: "broadcast", event: "say", payload: { id: TAB_ID, text } });
+    },
+    detach() {
+      hub.listeners.delete(l);
+      if (hub.listeners.size > 0) return;
+      // 잠깐 떨어졌다 다시 붙는 경우(화면이 두 번 열림)를 위해 조금 기다렸다가 안 보이게 한다
+      hub.idleTimer = setTimeout(() => {
+        hub.idleTimer = null;
+        if (hub.listeners.size > 0 || !hub.tracked) return;
+        hub.tracked = null;
+        if (hub.online) void hub.ch.untrack();
+      }, 800);
+    },
+  };
+}
+
+function toPeers(state: Record<string, PeerState[]>, skip: string): Peer[] {
+  const list: Peer[] = [];
+  for (const [id, metas] of Object.entries(state)) {
+    if (id === skip) continue;
+    const last = metas[metas.length - 1];
+    if (!validState(last)) continue;
+    list.push({
+      id,
+      nickname: clean(last.nickname, 10) || "이웃",
+      avatar: last.avatar,
+      x: last.x,
+      y: last.y,
+      pose: last.pose,
+      held: last.held ?? null,
+    });
+  }
+  return list;
 }
 
 /**
@@ -103,10 +160,9 @@ export function useSpace(
   const [peers, setPeers] = useState<Peer[]>([]);
   const [bubbles, setBubbles] = useState<Record<string, string>>({});
   const [online, setOnline] = useState(false);
-  const channelRef = useRef<RealtimeChannel | null>(null);
+  const linkRef = useRef<ReturnType<typeof attach> | null>(null);
   const stateRef = useRef<PeerState | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const idRef = useRef<string>("");
   const onSayRef = useRef(onSay);
   useEffect(() => {
     onSayRef.current = onSay;
@@ -119,78 +175,36 @@ export function useSpace(
 
   useEffect(() => {
     if (!space || !ready) return;
-    if (!idRef.current) idRef.current = sessionId();
-    const myId = idRef.current;
-    let cancelled = false;
-    let channel: RealtimeChannel | null = null;
-
-    const bind = (ch: RealtimeChannel) => {
-      channel = ch;
-      channelRef.current = ch;
-
-      ch.on("presence", { event: "sync" }, () => {
-        const state = ch.presenceState<PeerState>();
-        const list: Peer[] = [];
-        for (const [id, metas] of Object.entries(state)) {
-          if (id === myId) continue;
-          const last = metas[metas.length - 1];
-          if (validState(last)) {
-            list.push({
-              id,
-              nickname: clean(last.nickname, 10) || "이웃",
-              avatar: last.avatar,
-              x: last.x,
-              y: last.y,
-              pose: last.pose,
-              held: last.held ?? null,
-            });
-          }
-        }
-        setPeers(list);
-      })
-        .on("broadcast", { event: "say" }, ({ payload }) => {
-          const id = typeof payload?.id === "string" ? payload.id : "";
-          const text = clean(payload?.text, CHAT_MAX);
-          if (!id || !text) return;
-          onSayRef.current?.(id, text);
-          setBubbles((b) => ({ ...b, [id]: text }));
-          setTimeout(() => {
-            setBubbles((b) => {
-              if (b[id] !== text) return b;
-              const next = { ...b };
-              delete next[id];
-              return next;
-            });
-          }, BUBBLE_MS);
-        })
-        .subscribe((status) => {
-          if (status === "SUBSCRIBED") {
-            setOnline(true);
-            if (stateRef.current) void ch.track(stateRef.current);
-          } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
-            setOnline(false);
-          }
-        });
-    };
-
-    openChannel(`dsd:${space}`, { config: { presence: { key: myId }, broadcast: { self: false } } }, (ch) => {
-      if (!cancelled) bind(ch);
-    })
-      .then((ch) => {
-        if (cancelled) closeChannel(ch);
-      })
-      .catch((err) => console.error("[presence]", err));
+    const link = attach(`dsd:${space}`, {
+      sync: (state) => setPeers(toPeers(state, TAB_ID)),
+      status: setOnline,
+      say: (payload) => {
+        const id = typeof payload?.id === "string" ? payload.id : "";
+        const text = clean(payload?.text, CHAT_MAX);
+        if (!id || !text) return;
+        onSayRef.current?.(id, text);
+        setBubbles((b) => ({ ...b, [id]: text }));
+        setTimeout(() => {
+          setBubbles((b) => {
+            if (b[id] !== text) return b;
+            const next = { ...b };
+            delete next[id];
+            return next;
+          });
+        }, BUBBLE_MS);
+      },
+    });
+    linkRef.current = link;
 
     return () => {
-      cancelled = true;
       if (timerRef.current) clearTimeout(timerRef.current);
       timerRef.current = null;
-      channelRef.current = null;
+      linkRef.current = null;
+      stateRef.current = null;
+      link.detach();
       setOnline(false);
       setPeers([]);
       setBubbles({});
-      stateRef.current = null;
-      if (channel) closeChannel(channel);
     };
   }, [space, ready]);
 
@@ -202,15 +216,14 @@ export function useSpace(
     if (timerRef.current) return;
     timerRef.current = setTimeout(() => {
       timerRef.current = null;
-      if (stateRef.current) channelRef.current?.track(stateRef.current);
+      if (stateRef.current) linkRef.current?.track(stateRef.current);
     }, TRACK_MS);
   }, []);
 
   /** 같은 공간 사람들에게 말풍선을 보낸다 (내 화면 말풍선은 부르는 쪽이 띄운다) */
   const say = useCallback((text: string) => {
     const t = clean(text, CHAT_MAX);
-    if (!t) return;
-    channelRef.current?.send({ type: "broadcast", event: "say", payload: { id: idRef.current, text: t } });
+    if (t) linkRef.current?.send(t);
   }, []);
 
   return { peers, bubbles, online, update, say };
@@ -233,54 +246,30 @@ export function useWatch(spaces: string[], onSay?: (s: HeardSay) => void) {
 
   useEffect(() => {
     const list = key.split(",").filter(Boolean);
-    let cancelled = false;
     let seq = 0;
-    const channels: RealtimeChannel[] = [];
-
-    for (const space of list) {
-      const bind = (ch: RealtimeChannel) => {
-        channels.push(ch);
-        const peersOf = new Map<string, Peer>();
-        ch.on("presence", { event: "sync" }, () => {
-          peersOf.clear();
-          for (const [id, metas] of Object.entries(ch.presenceState<PeerState>())) {
-            const last = metas[metas.length - 1];
-            if (!validState(last)) continue;
-            peersOf.set(id, {
-              id,
-              nickname: clean(last.nickname, 10) || "이웃",
-              avatar: last.avatar,
-              x: last.x,
-              y: last.y,
-              pose: last.pose,
-              held: last.held ?? null,
-            });
-          }
-          setPeersBySpace((cur) => ({ ...cur, [space]: [...peersOf.values()] }));
-        })
-          .on("broadcast", { event: "say" }, ({ payload }) => {
-            const id = typeof payload?.id === "string" ? payload.id : "";
-            const text = clean(payload?.text, CHAT_MAX);
-            if (!id || !text) return;
-            seq += 1;
-            onSayRef.current?.({ key: Date.now() * 100 + (seq % 100), space, id, nickname: peersOf.get(id)?.nickname ?? "이웃", text });
-          })
-          .subscribe((status) => {
-            if (status === "SUBSCRIBED") setOnline(true);
-          });
-      };
-      openChannel(`dsd:${space}`, { config: { presence: { key: `watch-${space}` } } }, (ch) => {
-        if (!cancelled) bind(ch);
-      })
-        .then((ch) => {
-          if (cancelled) closeChannel(ch);
-        })
-        .catch((err) => console.error("[watch]", err));
-    }
+    const links = list.map((space) => {
+      let peers: Peer[] = [];
+      return attach(`dsd:${space}`, {
+        sync: (state) => {
+          peers = toPeers(state, TAB_ID);
+          setPeersBySpace((cur) => ({ ...cur, [space]: peers }));
+        },
+        status: (on) => {
+          if (on) setOnline(true);
+        },
+        say: (payload) => {
+          const id = typeof payload?.id === "string" ? payload.id : "";
+          const text = clean(payload?.text, CHAT_MAX);
+          if (!id || !text) return;
+          seq += 1;
+          const nickname = peers.find((p) => p.id === id)?.nickname ?? "이웃";
+          onSayRef.current?.({ key: Date.now() * 100 + (seq % 100), space, id, nickname, text });
+        },
+      });
+    });
 
     return () => {
-      cancelled = true;
-      for (const ch of channels) closeChannel(ch);
+      for (const l of links) l.detach();
       setPeersBySpace({});
       setOnline(false);
     };
