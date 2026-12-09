@@ -1,9 +1,10 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { PublicCourse } from "@/lib/courses";
 import { BUILDING_NAMES } from "@/lib/buildings";
 import { formatCourseWhen, formatDday, formatShortDate, fromKstDateKey } from "@/lib/date";
+import { getJoinedCode, STORAGE_EVENT } from "@/lib/storage";
 import styles from "./CourseCard.module.css";
 
 type Props = {
@@ -19,6 +20,7 @@ type Props = {
 export default function CourseCard({ course, expanded, onToggle, action, footer }: Props) {
   const place = `${BUILDING_NAMES[course.building]} ${course.room}`;
   const dday = formatDday(course.starts_at);
+  const joinedCode = useJoinedCode(course.id);
   const summary = (
     <>
       <div className={styles.head}>
@@ -59,6 +61,15 @@ export default function CourseCard({ course, expanded, onToggle, action, footer 
               {course.pretask_due ? (
                 <div className={styles.sub}>마감 {formatShortDate(fromKstDateKey(course.pretask_due))}</div>
               ) : null}
+              <div className={styles.codeHint}>
+                {joinedCode ? (
+                  <>
+                    진단 코드 <b className={styles.code}>{joinedCode}</b>
+                  </>
+                ) : (
+                  "진단할 때도 쪽지로 받은 교육 코드를 넣어요"
+                )}
+              </div>
               {course.pretask_url ? (
                 <a
                   className={`btn btnLight btnSmall ${styles.link}`}
@@ -71,7 +82,7 @@ export default function CourseCard({ course, expanded, onToggle, action, footer 
               ) : null}
             </Row>
           ) : null}
-          {course.dinner ? <Row label="저녁식사">{course.dinner}</Row> : null}
+          {course.meal ? <Row label="식사">{course.meal}</Row> : null}
           {action}
         </div>
       ) : null}
@@ -86,4 +97,16 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
       <div className={styles.value}>{children}</div>
     </div>
   );
+}
+
+/** 참여할 때 이 기기에서 넣은 코드 (사전 과제 진단 코드와 같다) */
+function useJoinedCode(courseId: string): string | null {
+  const [code, setCode] = useState<string | null>(null);
+  useEffect(() => {
+    const read = () => setCode(getJoinedCode(courseId));
+    read();
+    window.addEventListener(STORAGE_EVENT, read);
+    return () => window.removeEventListener(STORAGE_EVENT, read);
+  }, [courseId]);
+  return code;
 }

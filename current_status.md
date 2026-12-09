@@ -12,7 +12,7 @@
   - `app/page.tsx`: 자리 표시 화면 ("마을을 짓고 있어요"). (2)단계에서 ① 입장으로 바꾼다
   - `lib/env.ts`: 환경 변수 BOM·공백 제거
   - `lib/supabase/server.ts`(service role, `server-only`), `lib/supabase/client.ts`(anon)
-  - `supabase/migrations/0001_init.sql`: `courses`, `push_subscriptions`, 교육 코드 자동 생성 트리거(KST 시작일 YYMMDD, 중복 시 2·3…), RLS, 첫 교육 데이터
+  - `supabase/migrations/0001_init.sql`: `courses`, `push_subscriptions`, 교육 코드 자동 생성 트리거(처음엔 YYMMDD, 0002에서 MMDD로 바꿈), RLS, 첫 교육 데이터
   - `scripts/check-db.mjs` (`npm run check:db`): 연결, 코드 270119 생성, anon이 code·알림 주소를 못 읽는지 확인
   - `.env.example`, 빈 `.env.local`(gitignore 확인됨)
   - `npm run lint`, `npm run build` 통과
@@ -39,6 +39,13 @@
   - 사용자 의견 반영: 일시를 한 줄 `27. 1. 19(화) 13:00~17:00`, 건물 안 화면 전체 스크롤(방 그림 200px), 위 바 고정
   - 로컬 확인: 틀린 코드/맞는 코드, 알림 거절 흐름, 내 교육, cron 01-15→사전 과제·01-18→하루 전·01-16→없음, 인증 없으면 401. **실제 알림 도착은 아직 확인 못 함**(앱 안 브라우저는 알림이 막혀 있음)
 
+- 2026-12-09 · **(3-a2) PRD v1.1 반영 완료** (로컬 확인)
+  - `supabase/migrations/0002_v1_1.sql` 사용자가 실행: `floor`·`meal` 칸 추가(옛 `dinner`는 남겨 두고 안 씀), 코드 트리거 MMDD 4자리, 첫 교육 코드 0119·층 3·식사 "저녁식사 · 장소 미정". `npm run check:db` 8개 통과
+  - 층 고르기(`lib/buildings.ts` FLOORS): 건물에 들어가면 "몇 층으로 갈까요?" + "교육 있음", 층 화면 위 바 "본사 3층 · 회의실" + 층 버튼 줄, 층마다 방 그림(`components/RoomScene`). `/place/hq?floor=3`으로 바로 들어감. [교육 장소 가 보기] → `/village?from=home&go=hq&floor=3`
+  - 식사 줄(있을 때만), 진단 코드 안내(참여 전 문구, 참여 후 "진단 코드 0119" — 기기에 저장한 입력값, 서버는 코드를 안 보냄)
+  - 무작위 캐릭터(`lib/avatar-svg.ts`): 옷 색 8 × 머리 4, 성별 구분 없음, `dsd.avatar`에 저장. 마을(Phaser는 base64 data URI만 읽음)·입장·건물 안 같은 그림
+  - 확인: 0119 참여 200, 270119·0120 거절 400, /api/courses에 코드 없음, 층 이동·인사 말풍선
+
 ## 진행 중
 
 - (3-a) 배포: Vercel 환경 변수에 `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `CRON_SECRET` 넣고 Redeploy (사용자 작업) → 휴대폰에서 실제 참여·알림 도착 확인
@@ -58,7 +65,7 @@
 - 마을 지도 배치(본사 위, 연수원 왼쪽 가운데, My홈 오른쪽 아래, 연못)는 임의로 정했다
 - 개발 서버: `.claude/launch.json`의 `dev` (npm run dev, 3000번)
 - VAPID 키·CRON_SECRET은 2026-12-09에 만들어 `.env.local`에 넣었다 (web-push 4.0, 이름 있는 import만 됨)
-- **사용자 요청, PRD와 충돌 (결정 필요):** 건물에 들어가면 층을 골라 구경하기. 연수원 1층 그래픽바이대신·3층 숙소·4층 교육장·5층 강당, 본사 5층 카페 및 라이브러리·3층 회의실·6층 회의실. PRD "Not in v1" 3번이 "건물 안 층별 공간"을 빼 두었다 → PRD를 고칠지 사용자에게 묻기
+- 채팅하기: 사용자가 물었지만 "아직은 인사만"으로 정했다(2026-12-09). PRD에 없음. 나중에 다시 묻기
 - Vercel Hobby 요금제의 Cron은 정해진 시각부터 1시간 안 아무 때나 실행될 수 있다 → 알림이 09:00~09:59 사이에 갈 수 있다
 - 아이폰은 사파리와 홈 화면 앱의 저장 공간이 따로라서, 홈 화면 앱에서 별명·참여를 다시 해야 한다
 - 알림 미지원 브라우저(카카오톡 안 브라우저 등) 안내 문구는 PRD에 없어서 새로 넣었다

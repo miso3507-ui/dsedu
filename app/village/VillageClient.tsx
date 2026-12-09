@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useRequiredNickname } from "@/components/useNickname";
+import { useMe } from "@/components/useNickname";
 import { isBuildingId, type BuildingId } from "@/lib/buildings";
 import { hasSeenIntro, markIntroSeen } from "@/lib/storage";
 import { spotOf } from "@/lib/village-map";
@@ -12,14 +12,14 @@ import styles from "./village.module.css";
 // ② 마을
 export default function VillageClient() {
   const router = useRouter();
-  const nickname = useRequiredNickname();
+  const me = useMe();
   const hostRef = useRef<HTMLDivElement>(null);
   const gameRef = useRef<VillageController | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [intro, setIntro] = useState(false);
 
   useEffect(() => {
-    if (!nickname || !hostRef.current) return;
+    if (!me || !hostRef.current) return;
     const host = hostRef.current;
     let destroyed = false;
 
@@ -27,6 +27,7 @@ export default function VillageClient() {
     const params = new URLSearchParams(window.location.search);
     const from = params.get("from");
     const go = params.get("go");
+    const floor = params.get("floor");
     const startId: BuildingId = isBuildingId(from) ? from : "home";
 
     (async () => {
@@ -36,10 +37,13 @@ export default function VillageClient() {
         if (destroyed) return;
         const fontFamily = getComputedStyle(document.body).getPropertyValue("--font-title").trim() || "sans-serif";
         gameRef.current = createVillageGame(host, {
-          nickname,
+          nickname: me.nickname,
+          avatar: me.avatar,
           fontFamily,
           start: spotOf(startId).door,
-          onEnter: (id) => router.push(`/place/${id}`),
+          // [교육 장소 가 보기]로 왔으면 그 교육 층으로 바로 들어간다.
+          onEnter: (id) =>
+            router.push(id === go && floor && /^\d{1,2}$/.test(floor) ? `/place/${id}?floor=${floor}` : `/place/${id}`),
         });
         setStatus("ready");
         if (from || go) window.history.replaceState(null, "", "/village");
@@ -55,19 +59,19 @@ export default function VillageClient() {
       gameRef.current?.destroy();
       gameRef.current = null;
     };
-  }, [nickname, router]);
+  }, [me, router]);
 
   // 처음 들어오면 안내를 3초 보여 준다.
   useEffect(() => {
-    if (!nickname || hasSeenIntro()) return;
+    if (!me || hasSeenIntro()) return;
     markIntroSeen();
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setIntro(true);
     const t = setTimeout(() => setIntro(false), 3000);
     return () => clearTimeout(t);
-  }, [nickname]);
+  }, [me]);
 
-  if (!nickname) return <main className={styles.main} />;
+  if (!me) return <main className={styles.main} />;
 
   return (
     <main className={styles.main}>

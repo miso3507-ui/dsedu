@@ -36,15 +36,21 @@ const fail = (msg) => {
 // 1. 서버 키로 교육 읽기 + 코드 자동 생성 확인
 const { data: courses, error: e1 } = await server
   .from("courses")
-  .select("title, code, starts_at, building, room")
+  .select("title, code, starts_at, building, floor, room, meal")
   .order("starts_at");
-if (e1) fail(`서버 키로 courses를 못 읽었어요: ${e1.message}`);
+if (e1) fail(`서버 키로 courses를 못 읽었어요: ${e1.message} (0002_v1_1.sql을 실행했는지 확인해 주세요)`);
 else {
   ok(`courses ${courses.length}건`);
   const first = courses.find((c) => c.title === "신임 임원 교육");
   if (!first) fail("첫 교육(신임 임원 교육)이 없어요. SQL을 실행했는지 확인해 주세요.");
-  else if (first.code !== "270119") fail(`첫 교육 코드가 270119가 아니에요: ${first.code}`);
-  else ok("첫 교육 코드 270119 자동 생성 확인");
+  else {
+    if (first.code !== "0119") fail(`첫 교육 코드가 0119가 아니에요: ${first.code}`);
+    else ok("첫 교육 코드 0119 (MMDD) 확인");
+    if (first.floor !== 3) fail(`첫 교육 층이 3이 아니에요: ${first.floor}`);
+    else ok("첫 교육 층 3 확인");
+    if (!first.meal) fail("첫 교육 식사(meal)가 비어 있어요");
+    else ok(`첫 교육 식사: ${first.meal}`);
+  }
 }
 
 // 2. push_subscriptions 표 확인
@@ -53,7 +59,7 @@ if (e2) fail(`push_subscriptions 표를 못 읽었어요: ${e2.message}`);
 else ok("push_subscriptions 표 확인");
 
 // 3. anon 키는 교육은 읽되 code는 못 읽어야 한다
-const { error: e3 } = await anon.from("courses").select("title, starts_at");
+const { error: e3 } = await anon.from("courses").select("title, starts_at, floor, meal");
 if (e3) fail(`anon 키로 교육 목록을 못 읽었어요: ${e3.message}`);
 else ok("anon 키로 교육 목록 읽기 가능");
 

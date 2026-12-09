@@ -6,7 +6,7 @@ import type { PublicCourse } from "@/lib/courses";
 import { formatMonthDay } from "@/lib/date";
 import { NOTICE_LABELS, nextNotice } from "@/lib/notify-schedule";
 import { isIos, isStandalone, pushSupported, requestPushSubscription } from "@/lib/push-client";
-import { addJoinedCourse, setNotifyState } from "@/lib/storage";
+import { addJoinedCourse, setJoinedCode, setNotifyState } from "@/lib/storage";
 import IosGuide from "./IosGuide";
 import styles from "./JoinBox.module.css";
 
@@ -38,7 +38,8 @@ export default function JoinBox({ course, joined, onJoined }: Props) {
   const [step, setStep] = useState<Step>({ name: "idle" });
   const [code, setCode] = useState("");
 
-  const goToPlace = () => router.push(`/village?from=home&go=${course.building}`);
+  const goToPlace = () =>
+    router.push(`/village?from=home&go=${course.building}${course.floor ? `&floor=${course.floor}` : ""}`);
 
   async function onCheck(e: FormEvent) {
     e.preventDefault();
@@ -64,6 +65,8 @@ export default function JoinBox({ course, joined, onJoined }: Props) {
     }
 
     // 코드가 맞으면 참여는 완료로 둔다.
+    // 진단 코드 안내용으로 이 기기에만 저장한다 (사용자가 직접 넣은 값)
+    setJoinedCode(course.id, code);
     addJoinedCourse(course.id);
     setNotifyState(course.id, "off");
 
@@ -137,7 +140,7 @@ export default function JoinBox({ course, joined, onJoined }: Props) {
               inputMode="numeric"
               pattern="[0-9]*"
               autoComplete="one-time-code"
-              maxLength={8}
+              maxLength={6}
               placeholder="쪽지로 받은 숫자"
               value={code}
               autoFocus

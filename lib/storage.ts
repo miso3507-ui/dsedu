@@ -5,7 +5,12 @@ const KEYS = {
   joined: "dsd.joinedCourses",
   notify: "dsd.notify",
   pretask: "dsd.pretaskDone",
+  codes: "dsd.joinedCodes",
+  avatar: "dsd.avatar",
 } as const;
+
+/** 저장한 값이 바뀌면 화면이 다시 읽도록 알리는 이벤트 이름 */
+export const STORAGE_EVENT = "dsd-storage";
 
 export type NotifyState = "on" | "off";
 
@@ -29,6 +34,7 @@ function read(key: string): string | null {
 function write(key: string, value: string) {
   try {
     window.localStorage.setItem(key, value);
+    window.dispatchEvent(new Event(STORAGE_EVENT));
   } catch {
     // 저장 공간을 못 쓰는 브라우저(사생활 보호 모드 등)는 그냥 넘어간다.
   }
@@ -83,4 +89,54 @@ export function getPretaskDone(id: string): boolean {
 
 export function setPretaskDone(id: string, done: boolean) {
   write(KEYS.pretask, JSON.stringify({ ...readMap<boolean>(KEYS.pretask), [id]: done }));
+}
+
+/** 참여할 때 이 기기에서 넣은 코드. 사전 과제 진단 코드 안내에 쓴다 (서버에서 받지 않음) */
+export function getJoinedCode(id: string): string | null {
+  const v = readMap<string>(KEYS.codes)[id];
+  return typeof v === "string" && /^\d{4,6}$/.test(v) ? v : null;
+}
+
+export function setJoinedCode(id: string, code: string) {
+  write(KEYS.codes, JSON.stringify({ ...readMap<string>(KEYS.codes), [id]: code }));
+}
+
+/** 캐릭터 모습: 옷 색 번호, 머리 모양 번호 */
+export type Avatar = { shirt: number; hair: number };
+export const SHIRT_COUNT = 8;
+export const HAIR_COUNT = 4;
+
+function validAvatar(v: unknown): v is Avatar {
+  const a = v as Avatar;
+  return (
+    !!a &&
+    Number.isInteger(a.shirt) &&
+    Number.isInteger(a.hair) &&
+    a.shirt >= 0 &&
+    a.shirt < SHIRT_COUNT &&
+    a.hair >= 0 &&
+    a.hair < HAIR_COUNT
+  );
+}
+
+/** 성별 구분 없이 모든 모습을 똑같은 확률로 고른다 */
+export function randomAvatar(): Avatar {
+  return { shirt: Math.floor(Math.random() * SHIRT_COUNT), hair: Math.floor(Math.random() * HAIR_COUNT) };
+}
+
+export function setAvatar(avatar: Avatar) {
+  write(KEYS.avatar, JSON.stringify(avatar));
+}
+
+/** 저장된 모습. 없으면 무작위로 정해 저장한다 */
+export function getAvatar(): Avatar {
+  try {
+    const parsed = JSON.parse(read(KEYS.avatar) ?? "null");
+    if (validAvatar(parsed)) return parsed;
+  } catch {
+    // 아래에서 새로 만든다
+  }
+  const a = randomAvatar();
+  setAvatar(a);
+  return a;
 }

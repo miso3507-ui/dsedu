@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Character from "@/components/Character";
-import { getNickname, NICKNAME_MAX, setNickname } from "@/lib/storage";
+import { getNickname, NICKNAME_MAX, randomAvatar, setAvatar, setNickname, type Avatar } from "@/lib/storage";
 import styles from "./page.module.css";
 
 // ① 입장: 별명을 정한다. 별명이 이미 있으면 ② 마을로 바로 간다.
@@ -12,13 +12,16 @@ export default function EntryPage() {
   const [checked, setChecked] = useState(false);
   const [value, setValue] = useState("");
   const [error, setError] = useState(false);
+  const [avatar, setAvatarState] = useState<Avatar | null>(null);
 
   useEffect(() => {
     if (getNickname()) {
       router.replace("/village");
       return;
     }
+    // 처음 입장: 캐릭터 모습을 무작위로 정한다 (성별 구분 없음)
     // eslint-disable-next-line react-hooks/set-state-in-effect
+    setAvatarState(randomAvatar());
     setChecked(true);
   }, [router]);
 
@@ -30,10 +33,11 @@ export default function EntryPage() {
       return;
     }
     setNickname(nickname);
+    if (avatar) setAvatar(avatar);
     router.push("/village");
   }
 
-  if (!checked) return <main className={styles.main} />;
+  if (!checked || !avatar) return <main className={styles.main} />;
 
   return (
     <main className={styles.main}>
@@ -44,7 +48,7 @@ export default function EntryPage() {
       </header>
 
       <div className={styles.hero} aria-hidden="true">
-        <Character nickname={value.trim() || "나"} size={72} />
+        <Character nickname={value.trim() || "나"} avatar={avatar} size={72} />
       </div>
 
       <form className={`bubble ${styles.form}`} onSubmit={onSubmit} noValidate>

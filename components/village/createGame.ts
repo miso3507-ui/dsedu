@@ -1,6 +1,8 @@
 import * as Phaser from "phaser";
 import type { BuildingId } from "@/lib/buildings";
 import { BUILDING_NAMES } from "@/lib/buildings";
+import { avatarDataUri } from "@/lib/avatar-svg";
+import type { Avatar } from "@/lib/storage";
 import {
   BUILDING_SPOTS,
   COLS,
@@ -17,6 +19,7 @@ import {
 
 export type VillageOptions = {
   nickname: string;
+  avatar: Avatar;
   fontFamily: string;
   start: Point;
   onEnter: (id: BuildingId) => void;
@@ -62,11 +65,14 @@ class VillageScene extends Phaser.Scene {
     this.tile = isWalkable(opts.start) ? opts.start : spotOf("home").door;
   }
 
+  preload() {
+    this.load.svg("me", avatarDataUri(this.opts.avatar), { width: 80, height: 92 });
+  }
+
   create() {
     this.drawGround();
     this.drawBuildings();
     this.drawTrees();
-    this.makeCharacterTexture("me", 0xf29e4c);
 
     this.marker = this.add.graphics().setDepth(1);
 
@@ -211,38 +217,6 @@ class VillageScene extends Phaser.Scene {
       sign.fillStyle(COLORS.bubble, 1);
       sign.fillRoundedRect(label.x - label.width / 2 - 10, label.y - label.height / 2 - 3, label.width + 20, label.height + 6, 12);
     }
-  }
-
-  private makeCharacterTexture(key: string, bodyColor: number) {
-    if (this.textures.exists(key)) return;
-    const s = 2;
-    const g = this.make.graphics({}, false);
-    g.fillStyle(0x000000, 0.18);
-    g.fillEllipse(20 * s, 44 * s, 22 * s, 5 * s);
-    g.fillStyle(0x6b5444, 1);
-    g.fillRoundedRect(13 * s, 36 * s, 5 * s, 7 * s, 2.5 * s);
-    g.fillRoundedRect(22 * s, 36 * s, 5 * s, 7 * s, 2.5 * s);
-    g.fillStyle(bodyColor, 1);
-    g.fillRoundedRect(9 * s, 26 * s, 22 * s, 14 * s, 7 * s);
-    g.fillStyle(0xffe3c4, 1);
-    g.fillCircle(20 * s, 16 * s, 14 * s);
-    g.fillStyle(0x7a5638, 1);
-    g.slice(20 * s, 15 * s, 14 * s, Phaser.Math.DegToRad(180), Phaser.Math.DegToRad(360), false);
-    g.fillPath();
-    g.fillStyle(0xffe3c4, 1);
-    g.fillEllipse(20 * s, 16 * s, 22 * s, 8 * s);
-    g.fillStyle(0x4a3f35, 1);
-    g.fillCircle(15 * s, 18 * s, 1.8 * s);
-    g.fillCircle(25 * s, 18 * s, 1.8 * s);
-    g.fillStyle(0xf7b3a8, 1);
-    g.fillCircle(12 * s, 22 * s, 2 * s);
-    g.fillCircle(28 * s, 22 * s, 2 * s);
-    g.lineStyle(1.3 * s, 0x4a3f35, 1);
-    g.beginPath();
-    g.arc(20 * s, 21.5 * s, 2.6 * s, Phaser.Math.DegToRad(30), Phaser.Math.DegToRad(150), false);
-    g.strokePath();
-    g.generateTexture(key, 40 * s, 46 * s);
-    g.destroy();
   }
 
   private handleTap(wx: number, wy: number) {

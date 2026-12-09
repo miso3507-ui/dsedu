@@ -5,76 +5,47 @@ import Link from "next/link";
 import Character from "@/components/Character";
 import CourseCard from "@/components/CourseCard";
 import JoinBox from "@/components/JoinBox";
+import RoomScene from "@/components/RoomScene";
 import { useCourses } from "@/components/useCourses";
-import { useRequiredNickname } from "@/components/useNickname";
-import { BUILDING_NAMES, type BuildingId } from "@/lib/buildings";
+import { useMe, type Me } from "@/components/useNickname";
+import { BUILDING_NAMES, FLOORS, findFloor, type BuildingId, type Floor } from "@/lib/buildings";
 import type { PublicCourse } from "@/lib/courses";
-import { getJoinedCourseIds, getNotifyState, getPretaskDone, setPretaskDone } from "@/lib/storage";
+import { getJoinedCourseIds, getNotifyState, getPretaskDone, setPretaskDone, STORAGE_EVENT } from "@/lib/storage";
 import styles from "./place.module.css";
 
 type Props = { building: BuildingId };
 
 export default function PlaceClient({ building }: Props) {
-  const nickname = useRequiredNickname();
+  const me = useMe();
   const courses = useCourses();
-  const [bubble, setBubble] = useState<string | null>(null);
 
+  if (!me) return <main className={styles.main} />;
+  if (building === "home") return <HomePlace me={me} courses={courses} />;
+  return <HallPlace me={me} building={building} courses={courses} />;
+}
+
+type CoursesState = ReturnType<typeof useCourses>;
+
+function TopBar({ title, building }: { title: string; building: BuildingId }) {
+  return (
+    <header className={styles.topbar}>
+      <h1 className={styles.title}>{title}</h1>
+      <Link href={`/village?from=${building}`} className="btn btnLight btnSmall">
+        ← 마을
+      </Link>
+    </header>
+  );
+}
+
+function useBubble() {
+  const [bubble, setBubble] = useState<string | null>(null);
   useEffect(() => {
     if (!bubble) return;
     const t = setTimeout(() => setBubble(null), 3000);
     return () => clearTimeout(t);
   }, [bubble]);
-
-  const here = useMemo(
-    () => (building === "home" ? courses.courses : courses.courses.filter((c) => c.building === building)),
-    [building, courses.courses],
-  );
-
-  if (!nickname) return <main className={styles.main} />;
-
-  const title =
-    building !== "home" && here.length === 1 ? `${BUILDING_NAMES[building]} · ${here[0].room}` : BUILDING_NAMES[building];
-
-  return (
-    <main className={styles.main}>
-      <header className={styles.topbar}>
-        <h1 className={styles.title}>{title}</h1>
-        <Link href={`/village?from=${building}`} className="btn btnLight btnSmall">
-          ← 마을
-        </Link>
-      </header>
-
-      <section className={`${styles.room} ${styles[building]}`} aria-label={`${BUILDING_NAMES[building]} 방`}>
-        <div className={styles.wall}>
-          <div className={styles.window} />
-          {building === "home" ? <div className={styles.shelf} /> : <div className={styles.board}>교육장</div>}
-        </div>
-        <div className={styles.floor}>
-          <div className={styles.rug} />
-          {building !== "home" ? <div className={styles.table} /> : <div className={styles.bed} />}
-          <div className={styles.plant} />
-        </div>
-        <div className={styles.me}>
-          <Character nickname={nickname} bubble={bubble} size={48} />
-        </div>
-      </section>
-
-      <section className={styles.panel}>
-        {building === "home" ? (
-          <HomePanel state={courses.status} courses={here} retry={courses.retry} />
-        ) : (
-          <HallPanel state={courses.status} courses={here} retry={courses.retry} onGreet={() => setBubble("안녕하세요!")} />
-        )}
-      </section>
-    </main>
-  );
+  return [bubble, setBubble] as const;
 }
-
-type PanelProps = {
-  state: "loading" | "error" | "ready";
-  courses: PublicCourse[];
-  retry: () => void;
-};
 
 function Loading() {
   return <p className={styles.empty}>교육을 불러오고 있어요…</p>;
@@ -91,7 +62,9 @@ function LoadError({ retry }: { retry: () => void }) {
   );
 }
 
-function HomePanel({ state, courses, retry }: PanelProps) {
+/* ───────── My홈 ───────── */
+
+function HomePlace({ me, courses }: { me: Me; courses: CoursesState }) {
   const [tab, setTab] = useState<"list" | "mine">("list");
   const [openId, setOpenId] = useState<string | null>(null);
   const [joinedIds, setJoinedIds] = useState<string[]>([]);
@@ -100,74 +73,82 @@ function HomePanel({ state, courses, retry }: PanelProps) {
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     reloadJoined();
+    window.addEventListener(STORAGE_EVENT, reloadJoined);
+    return () => window.removeEventListener(STORAGE_EVENT, reloadJoined);
   }, [reloadJoined]);
 
-  const mine = courses.filter((c) => joinedIds.includes(c.id));
+  const list = courses.courses;
+  const mine = list.filter((c) => joinedIds.includes(c.id));
   const toggle = (id: string) => setOpenId((cur) => (cur === id ? null : id));
+  const { status, retry } = courses;
 
   return (
-    <>
-      <div className={styles.tabs} role="tablist">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === "list"}
-          className={tab === "list" ? styles.tabOn : styles.tab}
-          onClick={() => setTab("list")}
-        >
-          교육 목록
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === "mine"}
-          className={tab === "mine" ? styles.tabOn : styles.tab}
-          onClick={() => {
-            reloadJoined();
-            setTab("mine");
-          }}
-        >
-          내 교육
-        </button>
-      </div>
+    <main className={styles.main}>
+      <TopBar title={BUILDING_NAMES.home} building="home" />
+      <RoomScene kind="home" label="My홈 방">
+        <Character nickname={me.nickname} avatar={me.avatar} size={48} />
+      </RoomScene>
 
-      <div className={styles.list}>
-        {state === "loading" && courses.length === 0 ? <Loading /> : null}
-        {state === "error" ? <LoadError retry={retry} /> : null}
+      <section className={styles.panel}>
+        <div className={styles.tabs} role="tablist">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "list"}
+            className={tab === "list" ? styles.tabOn : styles.tab}
+            onClick={() => setTab("list")}
+          >
+            교육 목록
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "mine"}
+            className={tab === "mine" ? styles.tabOn : styles.tab}
+            onClick={() => setTab("mine")}
+          >
+            내 교육
+          </button>
+        </div>
 
-        {state !== "error" && tab === "list" ? (
-          <>
-            {state === "ready" && courses.length === 0 ? <p className={styles.empty}>아직 열린 교육이 없어요</p> : null}
-            {courses.map((c) => (
-              <CourseCard
-                key={c.id}
-                course={c}
-                expanded={openId === c.id}
-                onToggle={() => toggle(c.id)}
-                action={<JoinBox course={c} joined={joinedIds.includes(c.id)} onJoined={reloadJoined} />}
-              />
-            ))}
-          </>
-        ) : null}
+        <div className={styles.list}>
+          {status === "loading" && list.length === 0 ? <Loading /> : null}
+          {status === "error" ? <LoadError retry={retry} /> : null}
 
-        {state !== "error" && tab === "mine" ? (
-          <>
-            {state === "ready" && mine.length === 0 ? (
-              <p className={styles.empty}>교육 목록에서 들을 교육을 골라 보세요</p>
-            ) : null}
-            {mine.map((c) => (
-              <CourseCard
-                key={c.id}
-                course={c}
-                expanded={openId === c.id}
-                onToggle={() => toggle(c.id)}
-                footer={<MyCourseStatus course={c} />}
-              />
-            ))}
-          </>
-        ) : null}
-      </div>
-    </>
+          {status !== "error" && tab === "list" ? (
+            <>
+              {status === "ready" && list.length === 0 ? <p className={styles.empty}>아직 열린 교육이 없어요</p> : null}
+              {list.map((c) => (
+                <CourseCard
+                  key={c.id}
+                  course={c}
+                  expanded={openId === c.id}
+                  onToggle={() => toggle(c.id)}
+                  action={<JoinBox course={c} joined={joinedIds.includes(c.id)} onJoined={reloadJoined} />}
+                />
+              ))}
+            </>
+          ) : null}
+
+          {status !== "error" && tab === "mine" ? (
+            <>
+              {status === "ready" && mine.length === 0 ? (
+                <p className={styles.empty}>교육 목록에서 들을 교육을 골라 보세요</p>
+              ) : null}
+              {mine.map((c) => (
+                <CourseCard
+                  key={c.id}
+                  course={c}
+                  expanded={openId === c.id}
+                  onToggle={() => toggle(c.id)}
+                  footer={<MyCourseStatus course={c} />}
+                />
+              ))}
+            </>
+          ) : null}
+        </div>
+      </section>
+    </main>
   );
 }
 
@@ -204,22 +185,90 @@ function MyCourseStatus({ course }: { course: PublicCourse }) {
   );
 }
 
-function HallPanel({ state, courses, retry, onGreet }: PanelProps & { onGreet: () => void }) {
+/* ───────── 본사 · 연수원: 층 고르기 ───────── */
+
+function HallPlace({ me, building, courses }: { me: Me; building: "hq" | "training"; courses: CoursesState }) {
+  const [floorNo, setFloorNo] = useState<number | null>(null);
+  const [bubble, setBubble] = useBubble();
+  const floors = FLOORS[building];
+  const name = BUILDING_NAMES[building];
+
+  // ?floor=3 으로 들어오면 층 고르기를 건너뛴다.
+  useEffect(() => {
+    const f = Number(new URLSearchParams(window.location.search).get("floor"));
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (findFloor(building, f)) setFloorNo(f);
+  }, [building]);
+
+  const choose = (f: number) => {
+    setFloorNo(f);
+    window.history.replaceState(null, "", `/place/${building}?floor=${f}`);
+    window.scrollTo({ top: 0 });
+  };
+
+  const inBuilding = useMemo(() => courses.courses.filter((c) => c.building === building), [courses.courses, building]);
+  const floorsWithCourse = new Set(inBuilding.map((c) => c.floor));
+  const current: Floor | null = findFloor(building, floorNo);
+
+  if (!current) {
+    return (
+      <main className={styles.main}>
+        <TopBar title={name} building={building} />
+        <section className={styles.lobby}>
+          <div className={styles.lobbyMe}>
+            <Character nickname={me.nickname} avatar={me.avatar} size={48} />
+          </div>
+          <h2 className={styles.lobbyTitle}>몇 층으로 갈까요?</h2>
+          <div className={styles.floorList}>
+            {[...floors].reverse().map((f) => (
+              <button key={f.floor} type="button" className={styles.floorButton} onClick={() => choose(f.floor)}>
+                <span className={styles.floorNo}>{f.floor}층</span>
+                <span className={styles.floorName}>{f.name}</span>
+                {floorsWithCourse.has(f.floor) ? <span className={styles.badge}>교육 있음</span> : null}
+              </button>
+            ))}
+          </div>
+        </section>
+      </main>
+    );
+  }
+
+  const here = inBuilding.filter((c) => c.floor === current.floor);
+  const { status, retry } = courses;
+
   return (
-    <>
-      <div className={styles.list}>
-        {state === "loading" && courses.length === 0 ? <Loading /> : null}
-        {state === "error" ? <LoadError retry={retry} /> : null}
-        {state === "ready" && courses.length === 0 ? (
-          <p className={styles.empty}>이 건물에서 열리는 교육이 없어요</p>
-        ) : null}
-        {state !== "error" ? courses.map((c) => <CourseCard key={c.id} course={c} expanded />) : null}
-      </div>
-      <div className={styles.greet}>
-        <button type="button" className="btn btnLight" onClick={onGreet}>
-          인사하기
-        </button>
-      </div>
-    </>
+    <main className={styles.main}>
+      <TopBar title={`${name} ${current.floor}층 · ${current.name}`} building={building} />
+      <nav className={styles.floorChips} aria-label="층 옮기기">
+        {floors.map((f) => (
+          <button
+            key={f.floor}
+            type="button"
+            className={f.floor === current.floor ? styles.chipOn : styles.chip}
+            aria-current={f.floor === current.floor}
+            onClick={() => choose(f.floor)}
+          >
+            {f.floor}층{floorsWithCourse.has(f.floor) ? <span className={styles.dot} aria-label="교육 있음" /> : null}
+          </button>
+        ))}
+      </nav>
+      <RoomScene kind={current.kind} label={`${name} ${current.floor}층 ${current.name}`}>
+        <Character nickname={me.nickname} avatar={me.avatar} bubble={bubble} size={48} />
+      </RoomScene>
+
+      <section className={styles.panel}>
+        <div className={styles.list}>
+          {status === "loading" && here.length === 0 ? <Loading /> : null}
+          {status === "error" ? <LoadError retry={retry} /> : null}
+          {status === "ready" && here.length === 0 ? <p className={styles.empty}>이 층에서 열리는 교육이 없어요</p> : null}
+          {status !== "error" ? here.map((c) => <CourseCard key={c.id} course={c} expanded />) : null}
+        </div>
+        <div className={styles.greet}>
+          <button type="button" className="btn btnLight" onClick={() => setBubble("안녕하세요!")}>
+            인사하기
+          </button>
+        </div>
+      </section>
+    </main>
   );
 }
