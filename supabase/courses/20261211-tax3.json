@@ -1,0 +1,13 @@
+{
+  "title": "세무컨설팅 교육 3차",
+  "starts_at": "2026-12-11T09:00:00+09:00",
+  "ends_at": "2026-12-11T17:00:00+09:00",
+  "building": "training",
+  "floor": 4,
+  "room": "4층 교육장",
+  "topic": "상속세 증여세 이해하기",
+  "pretask_title": null,
+  "pretask_url": null,
+  "pretask_due": null,
+  "meal": "도시락"
+}
