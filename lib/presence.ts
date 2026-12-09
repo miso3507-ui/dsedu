@@ -48,30 +48,47 @@ function validState(v: unknown): v is PeerState {
 }
 
 /**
- * 같은 이름 채널을 닫는 중이면 다 닫힐 때까지 기다렸다가 연다.
- * supabase-js는 같은 이름 채널이 남아 있으면 새로 만들지 않고 그걸 돌려주는데,
- * 화면을 옮길 때(마을 → 건물 → 마을) 닫히는 중인 채널을 돌려받으면 조용히 끊겨 남에게 안 보인다.
+ * supabase-js는 같은 이름 채널이 남아 있으면 새로 만들지 않고 그걸 돌려준다.
+ * 화면을 옮기거나 화면이 두 번 열릴 때 닫히는(닫힐) 채널을 돌려받으면 조용히 끊겨 남에게 안 보이고 움직임도 안 간다.
+ * 그래서 같은 이름 채널은 열기·닫기를 차례대로 하고, 열 때 남은 것을 먼저 닫는다.
  */
-const closing = new Map<string, Promise<unknown>>();
+const locks = new Map<string, Promise<unknown>>();
 
-async function openChannel(name: string, opts: Parameters<ReturnType<typeof getBrowserSupabase>["channel"]>[1]) {
-  const sb = getBrowserSupabase();
+/** 같은 이름 채널의 열기·닫기를 한 줄로 세워 차례대로 한다 */
+function inOrder<T>(topic: string, fn: () => Promise<T>): Promise<T> {
+  const prev = locks.get(topic) ?? Promise.resolve();
+  const next = prev.then(fn, fn);
+  locks.set(
+    topic,
+    next.catch(() => undefined),
+  );
+  return next;
+}
+
+/** 남아 있는 같은 이름 채널을 다 닫고 새로 연다. ready(ch)는 차례 안에서 불러 구독까지 마친다 */
+function openChannel(
+  name: string,
+  opts: Parameters<ReturnType<typeof getBrowserSupabase>["channel"]>[1],
+  ready: (ch: RealtimeChannel) => void,
+): Promise<RealtimeChannel> {
   const topic = `realtime:${name}`;
-  await closing.get(topic);
-  for (const c of sb.getChannels()) {
-    if (c.topic === topic) await sb.removeChannel(c);
-  }
-  return sb.channel(name, opts);
+  return inOrder(topic, async () => {
+    const sb = getBrowserSupabase();
+    for (const c of sb.getChannels()) {
+      if (c.topic === topic) await sb.removeChannel(c);
+    }
+    const ch = sb.channel(name, opts);
+    ready(ch);
+    return ch;
+  });
 }
 
 function closeChannel(ch: RealtimeChannel) {
-  const done = getBrowserSupabase()
-    .removeChannel(ch)
-    .catch(() => undefined);
-  closing.set(ch.topic, done);
-  void done.then(() => {
-    if (closing.get(ch.topic) === done) closing.delete(ch.topic);
-  });
+  void inOrder(ch.topic, async () => {
+    const sb = getBrowserSupabase();
+    // 이미 다음 화면이 같은 이름으로 새로 열었으면 그건 건드리지 않는다
+    if (sb.getChannels().includes(ch)) await sb.removeChannel(ch);
+  }).catch(() => undefined);
 }
 
 /**
@@ -107,20 +124,7 @@ export function useSpace(
     let cancelled = false;
     let channel: RealtimeChannel | null = null;
 
-    (async () => {
-      let ch: RealtimeChannel;
-      try {
-        ch = await openChannel(`dsd:${space}`, {
-          config: { presence: { key: myId }, broadcast: { self: false } },
-        });
-      } catch (err) {
-        console.error("[presence]", err);
-        return;
-      }
-      if (cancelled) {
-        closeChannel(ch);
-        return;
-      }
+    const bind = (ch: RealtimeChannel) => {
       channel = ch;
       channelRef.current = ch;
 
@@ -167,7 +171,15 @@ export function useSpace(
             setOnline(false);
           }
         });
-    })();
+    };
+
+    openChannel(`dsd:${space}`, { config: { presence: { key: myId }, broadcast: { self: false } } }, (ch) => {
+      if (!cancelled) bind(ch);
+    })
+      .then((ch) => {
+        if (cancelled) closeChannel(ch);
+      })
+      .catch((err) => console.error("[presence]", err));
 
     return () => {
       cancelled = true;
@@ -226,18 +238,7 @@ export function useWatch(spaces: string[], onSay?: (s: HeardSay) => void) {
     const channels: RealtimeChannel[] = [];
 
     for (const space of list) {
-      void (async () => {
-        let ch: RealtimeChannel;
-        try {
-          ch = await openChannel(`dsd:${space}`, { config: { presence: { key: `watch-${space}` } } });
-        } catch (err) {
-          console.error("[watch]", err);
-          return;
-        }
-        if (cancelled) {
-          closeChannel(ch);
-          return;
-        }
+      const bind = (ch: RealtimeChannel) => {
         channels.push(ch);
         const peersOf = new Map<string, Peer>();
         ch.on("presence", { event: "sync" }, () => {
@@ -267,7 +268,14 @@ export function useWatch(spaces: string[], onSay?: (s: HeardSay) => void) {
           .subscribe((status) => {
             if (status === "SUBSCRIBED") setOnline(true);
           });
-      })();
+      };
+      openChannel(`dsd:${space}`, { config: { presence: { key: `watch-${space}` } } }, (ch) => {
+        if (!cancelled) bind(ch);
+      })
+        .then((ch) => {
+          if (cancelled) closeChannel(ch);
+        })
+        .catch((err) => console.error("[watch]", err));
     }
 
     return () => {
