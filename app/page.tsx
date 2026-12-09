@@ -3,27 +3,39 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Character from "@/components/Character";
-import { getNickname, NICKNAME_MAX, randomAvatar, setAvatar, setNickname, type Avatar } from "@/lib/storage";
+import { getAvatar, getNickname, markEnteredNow, NICKNAME_MAX, randomAvatar, setAvatar, setNickname, type Avatar } from "@/lib/storage";
 import styles from "./page.module.css";
 
-// ① 입장: 별명을 정한다. 별명이 이미 있으면 ② 마을로 바로 간다.
+// ① 입장: 앱을 열 때마다 별명부터 정한다. 전에 쓴 별명이 있으면 미리 채워 두고 바꿀 수 있다.
 export default function EntryPage() {
   const router = useRouter();
   const [checked, setChecked] = useState(false);
   const [value, setValue] = useState("");
   const [error, setError] = useState(false);
   const [avatar, setAvatarState] = useState<Avatar | null>(null);
+  const [returning, setReturning] = useState(false);
 
   useEffect(() => {
-    if (getNickname()) {
-      router.replace("/village");
-      return;
+    const saved = getNickname();
+    // localStorage는 브라우저에서만 읽을 수 있어서 마운트 뒤에 상태로 옮긴다.
+    /* eslint-disable react-hooks/set-state-in-effect */
+    if (saved) {
+      setValue(saved);
+      setReturning(true);
+      setAvatarState(getAvatar());
+    } else {
+      // 처음 입장: 캐릭터 모습을 무작위로 정한다 (성별 구분 없음)
+      setAvatarState(randomAvatar());
     }
-    // 처음 입장: 캐릭터 모습을 무작위로 정한다 (성별 구분 없음)
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setAvatarState(randomAvatar());
     setChecked(true);
-  }, [router]);
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, []);
+
+  /** 들어간 뒤 갈 곳. 알림 등으로 다른 화면에서 왔으면 그리로 돌려보낸다 */
+  function nextPath() {
+    const next = new URLSearchParams(window.location.search).get("next") ?? "";
+    return next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/?") ? next : "/village";
+  }
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -34,7 +46,8 @@ export default function EntryPage() {
     }
     setNickname(nickname);
     if (avatar) setAvatar(avatar);
-    router.push("/village");
+    markEnteredNow();
+    router.replace(nextPath());
   }
 
   if (!checked || !avatar) return <main className={styles.main} />;
@@ -44,7 +57,9 @@ export default function EntryPage() {
       <div className={styles.sun} aria-hidden="true" />
       <header className={styles.header}>
         <h1 className={styles.title}>대신동</h1>
-        <p className={styles.lead}>별명만 정하면 들어갈 수 있어요</p>
+        <p className={styles.lead}>
+          {returning ? "이 별명으로 들어갈까요? 바꿔도 돼요" : "별명만 정하면 들어갈 수 있어요"}
+        </p>
       </header>
 
       <div className={styles.hero} aria-hidden="true">

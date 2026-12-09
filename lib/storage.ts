@@ -52,6 +52,23 @@ export function setNickname(nickname: string) {
   write(KEYS.nickname, nickname.trim());
 }
 
+/** 이번에 앱을 연 뒤 ① 입장에서 별명을 확인했는지 (탭·앱을 닫으면 지워져서 다음엔 다시 별명부터) */
+export function hasEnteredNow(): boolean {
+  try {
+    return sessionStorage.getItem("dsd.entered") === "1";
+  } catch {
+    return true;
+  }
+}
+
+export function markEnteredNow() {
+  try {
+    sessionStorage.setItem("dsd.entered", "1");
+  } catch {
+    // 저장 공간을 못 쓰면 그냥 넘어간다
+  }
+}
+
 export function hasSeenIntro(): boolean {
   return read(KEYS.introSeen) === "1";
 }
