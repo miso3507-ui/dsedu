@@ -18,6 +18,14 @@ const PIZZAS = [
   { name: "고구마 피자", color: "#E8A35B" },
 ];
 
+// 연수원 1층 그래픽바이대신 만화책. 지어낸 이름이다
+const COMICS = [
+  { name: "야근 히어로 김대리", color: "#E85D5D" },
+  { name: "회의실의 전설", color: "#7B6CD9" },
+  { name: "점심 메뉴 대작전", color: "#F2A541" },
+  { name: "엑셀 마법사의 하루", color: "#3BA776" },
+];
+
 const BOOKS = [
   { name: "마음을 여는 대화", color: "#5B8FD6" },
   { name: "함께 일하는 법", color: "#4FA36B" },
@@ -25,7 +33,7 @@ const BOOKS = [
   { name: "숲속 마을 그림책", color: "#E8B931" },
 ];
 
-type Props = { show: "cafe" | "library" | "pizza"; onPick: (held: Held, message: string) => void };
+type Props = { show: "cafe" | "library" | "pizza" | "comics"; onPick: (held: Held, message: string) => void };
 
 export default function CafeLibrary({ show, onPick }: Props) {
   return (
@@ -64,14 +72,14 @@ export default function CafeLibrary({ show, onPick }: Props) {
         </ul>
       ) : (
         <ul className={styles.items}>
-          {BOOKS.map((b) => (
+          {(show === "comics" ? COMICS : BOOKS).map((b) => (
             <li key={b.name} className={styles.item}>
               <HeldIcon held={{ kind: "book", color: b.color }} />
               <span className={styles.name}>{b.name}</span>
               <button
                 type="button"
                 className="btn btnLight btnSmall"
-                onClick={() => onPick({ kind: "book", color: b.color }, "책을 빌렸어요!")}
+                onClick={() => onPick({ kind: "book", color: b.color }, show === "comics" ? `${b.name} 빌렸어요!` : "책을 빌렸어요!")}
               >
                 빌리기
               </button>

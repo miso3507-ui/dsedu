@@ -197,7 +197,7 @@ function HallPlace({ me, building, courses }: { me: Me; building: "hq" | "traini
   const [floorNo, setFloorNo] = useState<number | null>(null);
   const [bubble, setBubble] = useBubble();
   const [held, setHeld] = useState<Held | null>(null);
-  const [sheet, setSheet] = useState<"cafe" | "library" | "pizza" | null>(null);
+  const [sheet, setSheet] = useState<"cafe" | "library" | "pizza" | "comics" | null>(null);
   const closeSheet = useCallback(() => setSheet(null), []);
   const floors = FLOORS[building];
   const name = BUILDING_NAMES[building];
@@ -324,7 +324,7 @@ function HallPlace({ me, building, courses }: { me: Me; building: "hq" | "traini
         </div>
       </section>
 
-      <ActivitySheet open={sheet !== null} title={sheet === "library" ? "The Library" : sheet === "pizza" ? "피자" : "카페"} onClose={closeSheet}>
+      <ActivitySheet open={sheet !== null} title={sheet === "library" ? "The Library" : sheet === "pizza" ? "피자" : sheet === "comics" ? "만화책 빌리기" : "카페"} onClose={closeSheet}>
         {sheet ? (
           <CafeLibrary
             show={sheet}
@@ -355,7 +355,7 @@ function HallPlace({ me, building, courses }: { me: Me; building: "hq" | "traini
 const HINTS: Partial<Record<RoomKind, string>> = {
   home: "침대, 책상, 화분을 눌러 보세요",
   lodging: "반짝이는 침대를 누르면 누워요",
-  comics: "의자, 피자 가게를 눌러 보세요",
+  comics: "의자, 책장, 피자 가게를 눌러 보세요",
   meeting: "반짝이는 책상을 누르면 앉아요",
   classroom: "반짝이는 책상을 누르면 앉아요",
   hall: "반짝이는 의자를 누르면 앉아요",

@@ -21,7 +21,7 @@ const SEATS: Partial<Record<RoomKind, { seat: Seat; y: number }>> = {
 };
 
 /** 눌러서 쓰는 가구. cafe·library는 창을 여는 일이라 방 밖(부모)에서 처리한다 */
-export type RoomObject = "seat" | "bed" | "plant" | "cafe" | "library" | "pizza";
+export type RoomObject = "seat" | "bed" | "plant" | "cafe" | "library" | "pizza" | "comics";
 
 type Rect = { left: number; top: number; width: number; height: number };
 
@@ -40,7 +40,7 @@ type Props = {
   label: string;
   children?: ReactNode;
   /** 카페 카운터·책장을 눌렀을 때 */
-  onOpen?: (obj: "cafe" | "library" | "pizza") => void;
+  onOpen?: (obj: "cafe" | "library" | "pizza" | "comics") => void;
   /** 캐릭터 말풍선 */
   onSay?: (text: string) => void;
   /** 같은 층의 다른 사람들 */
@@ -83,7 +83,7 @@ export default function RoomScene({ kind, label, children, onOpen, onSay, others
     const obj = objEl?.dataset.obj as RoomObject | undefined;
     const box = objEl?.getBoundingClientRect();
 
-    if (obj === "cafe" || obj === "library" || obj === "pizza") {
+    if (obj === "cafe" || obj === "library" || obj === "pizza" || obj === "comics") {
       onOpen?.(obj);
       return;
     }
@@ -220,7 +220,7 @@ function wallItems(kind: RoomKind) {
     case "comics":
       return (
         <>
-          <div className={styles.bookshelf} />
+          <div className={styles.bookshelf} data-obj="comics" />
           <div className={styles.pizzaBoard} data-obj="pizza">
             PIZZA
           </div>
