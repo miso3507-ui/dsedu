@@ -47,6 +47,12 @@ export type VillageController = {
   setPeers: (peers: VillagePeer[]) => void;
   /** 다른 사람 머리 위에 말풍선 */
   sayPeer: (id: string, text: string) => void;
+  /** 전광판 돋보기: 1.25배씩 크게(>1)·작게(<1) */
+  zoomBy: (factor: number) => void;
+  /** 전광판: 마을 전체가 다시 꼭 맞게 */
+  resetView: () => void;
+  /** 전광판: 사람들이 모인 곳을 크게 따라가며 보기 */
+  followCrowd: () => void;
 };
 
 const STEP_MS = 150;
@@ -63,6 +69,13 @@ const COLORS = {
   text: "#4A3F35",
   bubble: 0xfff9ec,
 };
+
+/** id마다 정해진 작은 비켜서기 (가로 ±12px, 세로 ±7px) */
+function spread(id: string) {
+  let h = 0;
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) | 0;
+  return { x: ((h & 0xff) / 255 - 0.5) * 24, y: (((h >> 8) & 0xff) / 255 - 0.5) * 14 };
+}
 
 const center = (p: Point) => ({ x: p.x * TILE + TILE / 2, y: p.y * TILE + TILE / 2 });
 
@@ -110,8 +123,20 @@ class VillageScene extends Phaser.Scene {
     const cam = this.cameras.main;
     if (this.opts.viewer) {
       this.player.setVisible(false);
-      this.fitWholeMap();
-      this.scale.on("resize", () => this.fitWholeMap());
+      cam.setBounds(0, 0, COLS * TILE, ROWS * TILE);
+      this.followCrowd();
+      this.scale.on("resize", () => (this.following ? this.followCrowd() : this.fitWholeMap(false)));
+      // 끌어서 둘러보기, 휠로 돋보기 (손대면 따라가기를 멈춘다)
+      this.input.on("pointermove", (p: Phaser.Input.Pointer) => {
+        if (!p.isDown) return;
+        this.following = false;
+        cam.scrollX -= (p.x - p.prevPosition.x) / cam.zoom;
+        cam.scrollY -= (p.y - p.prevPosition.y) / cam.zoom;
+      });
+      this.input.on("wheel", (_p: Phaser.Input.Pointer, _o: unknown, _dx: number, dy: number) => {
+        this.following = false;
+        this.zoomBy(dy > 0 ? 1 / 1.15 : 1.15);
+      });
       this.ready = true;
       for (const fn of this.queue.splice(0)) fn();
       return;
@@ -139,12 +164,62 @@ class VillageScene extends Phaser.Scene {
     return this.add.container(x, y, [sprite, nameBg, name]).setDepth(y);
   }
 
-  /** 전광판: 마을 전체가 화면에 꼭 맞게 */
-  private fitWholeMap() {
+  /** 전광판 돋보기 배율 (1 = 마을 전체가 꼭 맞음) */
+  private viewZoom = 1;
+  /** 전광판: 사람들이 모인 곳을 따라가는 중 */
+  private following = false;
+
+  /** 마을 가로가 화면을 꽉 채우게 크게 보고, 사람들 가운데로 천천히 따라간다 */
+  followCrowd() {
     const cam = this.cameras.main;
-    const zoom = Math.min(this.scale.width / (COLS * TILE), this.scale.height / (ROWS * TILE));
-    cam.setZoom(zoom);
-    cam.centerOn((COLS * TILE) / 2, (ROWS * TILE) / 2);
+    const fitH = this.scale.height / (ROWS * TILE);
+    const fitW = this.scale.width / (COLS * TILE);
+    this.viewZoom = Math.min(4, Math.max(1, Math.max(fitW, fitH * 1.6) / fitH));
+    cam.setZoom(fitH * this.viewZoom);
+    this.following = true;
+  }
+
+  update() {
+    if (!this.opts.viewer || !this.following) return;
+    const cam = this.cameras.main;
+    let x = (COLS * TILE) / 2;
+    let y = (ROWS * TILE) / 2;
+    if (this.peers.size > 0) {
+      x = 0;
+      y = 0;
+      for (const p of this.peers.values()) {
+        x += p.c.x;
+        y += p.c.y;
+      }
+      x /= this.peers.size;
+      y /= this.peers.size;
+    }
+    const mid = cam.midPoint;
+    cam.centerOn(mid.x + (x - mid.x) * 0.03, mid.y + (y - mid.y) * 0.03);
+  }
+
+  /** 전광판: 마을 전체가 화면에 꼭 맞게. recenter=false면 보던 곳을 그대로 둔다 */
+  fitWholeMap(recenter = true) {
+    const cam = this.cameras.main;
+    const center = { x: cam.midPoint.x, y: cam.midPoint.y };
+    if (recenter) {
+      this.viewZoom = 1;
+      this.following = false;
+    }
+    const base = Math.min(this.scale.width / (COLS * TILE), this.scale.height / (ROWS * TILE));
+    cam.setZoom(base * this.viewZoom);
+    if (recenter || !this.ready) cam.centerOn((COLS * TILE) / 2, (ROWS * TILE) / 2);
+    else cam.centerOn(center.x, center.y);
+  }
+
+  zoomBy(factor: number) {
+    this.following = false;
+    const cam = this.cameras.main;
+    const center = { x: cam.midPoint.x, y: cam.midPoint.y };
+    this.viewZoom = Math.min(4, Math.max(1, this.viewZoom * factor));
+    const base = Math.min(this.scale.width / (COLS * TILE), this.scale.height / (ROWS * TILE));
+    cam.setZoom(base * this.viewZoom);
+    cam.centerOn(center.x, center.y);
   }
 
   /** 내 위치·자세를 알린다 */
@@ -627,14 +702,18 @@ class VillageScene extends Phaser.Scene {
       peer.ripple = null;
       peer.sprite.setCrop().setY(0);
     }
-    if (p.x !== peer.c.x) peer.sprite.setFlipX(p.x < peer.c.x);
+    // 여럿이 한 칸에 겹치지 않게 사람마다 조금씩(늘 같은 만큼) 비켜 세운다. 앉은 사람은 그대로
+    const off = p.pose === "sit" ? { x: 0, y: 0 } : spread(p.id);
+    const tx = p.x + off.x;
+    const ty = p.y + off.y;
+    if (tx !== peer.c.x) peer.sprite.setFlipX(tx < peer.c.x);
     peer.pose = p.pose;
-    const depth = p.pose === "sit" ? p.y - 4 : p.y;
+    const depth = p.pose === "sit" ? p.y - 4 : ty;
     this.tweens.killTweensOf(peer.c);
     this.tweens.add({
       targets: peer.c,
-      x: p.x,
-      y: p.y,
+      x: tx,
+      y: ty,
       duration: 240,
       ease: "Linear",
       onUpdate: () => peer.c.setDepth(depth),
@@ -677,5 +756,8 @@ export function createVillageGame(parent: HTMLElement, opts: VillageOptions): Vi
     swim: () => whenReady(() => scene.swim()),
     setPeers: (peers) => whenReady(() => scene.setPeers(peers)),
     sayPeer: (id, text) => whenReady(() => scene.sayPeer(id, text)),
+    zoomBy: (f) => whenReady(() => scene.zoomBy(f)),
+    resetView: () => whenReady(() => scene.fitWholeMap()),
+    followCrowd: () => whenReady(() => scene.followCrowd()),
   };
 }

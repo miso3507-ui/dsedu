@@ -634,3 +634,15 @@
     opacity: 0;
   }
 }
+
+/* 전광판: 누를 수 없으니 반짝임을 끄고 위쪽 겹침을 없앤다 */
+.viewer {
+  cursor: default;
+  margin-top: 0;
+}
+
+.viewer [data-obj] {
+  cursor: default;
+  animation: none;
+  outline: none;
+}

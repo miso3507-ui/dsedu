@@ -3,17 +3,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import QRCode from "qrcode";
 import Character from "@/components/Character";
+import { HeldIcon } from "@/components/CafeLibrary";
+import RoomScene from "@/components/RoomScene";
 import { useCourses } from "@/components/useCourses";
 import { BUILDING_NAMES, FLOORS } from "@/lib/buildings";
 import { formatCourseWhen, kstDateKey } from "@/lib/date";
-import { useWatch, type HeardSay, type Peer } from "@/lib/presence";
+import { useWatch, type HeardSay } from "@/lib/presence";
 import { spotOf } from "@/lib/village-map";
 import type { VillageController } from "@/components/village/createGame";
 import styles from "./board.module.css";
 
 const HALLS = ["hq", "training"] as const;
 const SPACES = ["village", ...HALLS.flatMap((b) => FLOORS[b].map((f) => `${b}-${f.floor}`))];
-const FACES = 6;
 const FEED_MAX = 6;
 const FEED_MS = 30_000;
 
@@ -34,6 +35,8 @@ export default function BoardClient() {
   const [feed, setFeed] = useState<Heard[]>([]);
   const [now, setNow] = useState<Date | null>(null);
   const courses = useCourses();
+  // 마을만 크게: 층 방들을 숨기고 마을이 화면을 다 쓴다
+  const [bigMap, setBigMap] = useState(false);
   const [qr, setQr] = useState<string | null>(null);
 
   // 이 화면 주소의 첫 화면(/)으로 들어오는 QR
@@ -43,8 +46,22 @@ export default function BoardClient() {
       .catch((err) => console.error("[qr]", err));
   }, []);
 
+  // 층 안 사람들 말풍선: `공간:id` → 말 (4초)
+  const [said, setSaid] = useState<Record<string, string>>({});
   const onSay = useCallback((s: HeardSay) => {
     if (s.space === "village") gameRef.current?.sayPeer(s.id, s.text);
+    else {
+      const k = `${s.space}:${s.id}`;
+      setSaid((cur) => ({ ...cur, [k]: s.text }));
+      setTimeout(() => {
+        setSaid((cur) => {
+          if (cur[k] !== s.text) return cur;
+          const next = { ...cur };
+          delete next[k];
+          return next;
+        });
+      }, 4000);
+    }
     setFeed((f) => [{ ...s, at: Date.now() }, ...f].slice(0, FEED_MAX));
   }, []);
   const { peersBySpace, online } = useWatch(SPACES, onSay);
@@ -119,12 +136,29 @@ export default function BoardClient() {
         <span className={styles.clock}>{clock}</span>
       </header>
 
-      <div className={styles.body}>
+      <div className={`${styles.body} ${bigMap ? styles.bigMap : ""}`}>
         <section className={styles.mapCard} aria-label="마을">
           <div className={styles.mapTitle}>
             마을 <span>{village.length}명</span>
           </div>
           <div ref={hostRef} className={styles.map} />
+          <div className={styles.zoom}>
+            <button type="button" aria-label="크게" onClick={() => gameRef.current?.zoomBy(1.25)}>
+              ＋
+            </button>
+            <button type="button" aria-label="작게" onClick={() => gameRef.current?.zoomBy(1 / 1.25)}>
+              －
+            </button>
+            <button type="button" onClick={() => gameRef.current?.followCrowd()}>
+              사람들 따라가기
+            </button>
+            <button type="button" onClick={() => gameRef.current?.resetView()}>
+              전체 보기
+            </button>
+            <button type="button" className={styles.zoomMain} onClick={() => setBigMap((v) => !v)}>
+              {bigMap ? "층 방도 함께 보기" : "마을만 크게"}
+            </button>
+          </div>
           {mapStatus === "loading" ? <div className={styles.overlay}>마을을 불러오고 있어요…</div> : null}
           {mapStatus === "error" ? (
             <div className={styles.overlay}>
@@ -136,37 +170,69 @@ export default function BoardClient() {
           ) : null}
         </section>
 
-        <aside className={styles.side}>
+        <div className={styles.rooms}>
+          {HALLS.flatMap((b) => FLOORS[b].map((f) => ({ b, f, space: `${b}-${f.floor}` })))
+            // 사람이 많은 층이 위로 (같으면 원래 순서)
+            .sort((x, y) => (peersBySpace[y.space]?.length ?? 0) - (peersBySpace[x.space]?.length ?? 0))
+            .map(({ b, f, space }) => {
+              const people = peersBySpace[space] ?? [];
+              return (
+                <section key={space} className={styles.roomCard}>
+                  <div className={styles.roomTitle}>
+                    <span className={styles.floorNo}>
+                      {BUILDING_NAMES[b]} {f.floor}층
+                    </span>
+                    <span className={styles.floorName}>{f.name}</span>
+                    <span className={people.length ? styles.countOn : styles.count}>{people.length}명</span>
+                  </div>
+                  <RoomScene
+                    kind={f.kind}
+                    label={`${BUILDING_NAMES[b]} ${f.floor}층 ${f.name}`}
+                    viewer
+                    others={people.map((p) => ({
+                      id: p.id,
+                      x: p.x,
+                      y: p.y,
+                      pose: p.pose,
+                      node: (
+                        <Character
+                          nickname={p.nickname}
+                          avatar={p.avatar}
+                          bubble={said[`${space}:${p.id}`] ?? null}
+                          size={44}
+                          held={p.held ? <HeldIcon held={p.held} /> : null}
+                        />
+                      ),
+                    }))}
+                  />
+                </section>
+              );
+            })}
+
           <section className={`${styles.card} ${styles.join}`}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {qr ? <img src={qr} alt="대신동 접속 QR" className={styles.qr} /> : <div className={styles.qr} />}
             <div>
               <h2 className={styles.cardTitle}>휴대폰으로 찍고 들어오세요</h2>
-              <p className={styles.empty}>별명만 정하면 이 마을에 내 캐릭터가 나타나요</p>
+              <p className={styles.empty}>별명만 정하면 여기에 내 캐릭터가 나타나요</p>
             </div>
           </section>
 
-          {HALLS.map((b) => (
-            <section key={b} className={styles.card}>
-              <h2 className={styles.cardTitle}>{BUILDING_NAMES[b]}</h2>
-              <ul className={styles.floors}>
-                {[...FLOORS[b]].reverse().map((f) => {
-                  const people = peersBySpace[`${b}-${f.floor}`] ?? [];
-                  return (
-                    <li key={f.floor} className={styles.floor}>
-                      <span className={styles.floorNo}>{f.floor}층</span>
-                      <span className={styles.floorName}>{f.name}</span>
-                      <Faces people={people} />
-                      <span className={people.length ? styles.countOn : styles.count}>{people.length}명</span>
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          ))}
-
           <section className={styles.card}>
-            <h2 className={styles.cardTitle}>방금 들린 말</h2>
+            <h2 className={styles.cardTitle}>{today.length > 0 ? "오늘의 교육" : "방금 들린 말"}</h2>
+            {today.length > 0 ? (
+              <ul className={styles.feed}>
+                {today.map((c) => (
+                  <li key={c.id}>
+                    <span className={styles.said}>{c.title}</span>
+                    <span className={styles.who}>
+                      {formatCourseWhen(c.starts_at, c.ends_at)} · {BUILDING_NAMES[c.building]} {c.room}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {today.length > 0 ? <h2 className={`${styles.cardTitle} ${styles.second}`}>방금 들린 말</h2> : null}
             {feed.length === 0 ? (
               <p className={styles.empty}>채팅이나 인사를 하면 여기에 떠요</p>
             ) : (
@@ -182,39 +248,8 @@ export default function BoardClient() {
               </ul>
             )}
           </section>
-
-          {today.length > 0 ? (
-            <section className={styles.card}>
-              <h2 className={styles.cardTitle}>오늘의 교육</h2>
-              <ul className={styles.feed}>
-                {today.map((c) => (
-                  <li key={c.id}>
-                    <span className={styles.said}>{c.title}</span>
-                    <span className={styles.who}>
-                      {formatCourseWhen(c.starts_at, c.ends_at)} · {BUILDING_NAMES[c.building]} {c.room}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
-        </aside>
+        </div>
       </div>
     </div>
-  );
-}
-
-/** 층에 있는 사람 얼굴 몇 개 + 나머지 수 */
-function Faces({ people }: { people: Peer[] }) {
-  if (people.length === 0) return <span className={styles.faces} />;
-  return (
-    <span className={styles.faces}>
-      {people.slice(0, FACES).map((p) => (
-        <span key={p.id} className={styles.face} title={p.nickname}>
-          <Character nickname={p.nickname} avatar={p.avatar} size={30} />
-        </span>
-      ))}
-      {people.length > FACES ? <span className={styles.more}>+{people.length - FACES}</span> : null}
-    </span>
   );
 }

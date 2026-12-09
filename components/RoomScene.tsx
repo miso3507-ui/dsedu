@@ -49,9 +49,11 @@ type Props = {
   others?: RoomOther[];
   /** 내 자리·자세가 바뀔 때 */
   onPose?: (p: RoomPose) => void;
+  /** 전광판: 내 캐릭터 없이 보기만 한다 (눌러도 아무 일 없음) */
+  viewer?: boolean;
 };
 
-export default function RoomScene({ kind, label, children, onOpen, onSay, others, onPose, music }: Props) {
+export default function RoomScene({ kind, label, children, onOpen, onSay, others, onPose, music, viewer }: Props) {
   const [pose, setPose] = useState<Pose>({ type: "stand", x: 50, y: 10 });
   const [water, setWater] = useState(0);
   const [drops, setDrops] = useState(false);
@@ -63,10 +65,11 @@ export default function RoomScene({ kind, label, children, onOpen, onSay, others
   }, []);
 
   useEffect(() => {
+    if (viewer) return;
     if (pose.type === "stand") onPose?.({ x: pose.x, y: pose.y, pose: "stand" });
     else if (pose.type === "sit") onPose?.({ x: pose.x, y: seat?.y ?? 20, pose: "sit" });
     else onPose?.({ x: pose.x, y: pose.y, pose: "lie" });
-  }, [pose, seat, onPose]);
+  }, [pose, seat, onPose, viewer]);
 
   useEffect(() => {
     if (!drops) return;
@@ -144,7 +147,11 @@ export default function RoomScene({ kind, label, children, onOpen, onSay, others
   const growth = 1 + Math.min(water, PLANT_MAX) * 0.08;
 
   return (
-    <section className={`${styles.room} ${styles[kind]}`} aria-label={label} onClick={onTap}>
+    <section
+      className={`${styles.room} ${styles[kind]} ${viewer ? styles.viewer : ""}`}
+      aria-label={label}
+      onClick={viewer ? undefined : onTap}
+    >
       <div className={styles.wall}>
         {wallItems(kind)}
         {kind === "comics" ? (
@@ -173,11 +180,13 @@ export default function RoomScene({ kind, label, children, onOpen, onSay, others
           {o.pose === "sit" && seat ? <div className={styles[`${seat.seat}Front`]} aria-hidden="true" /> : null}
         </div>
       ))}
+      {viewer ? null : (
       <div className={`${styles.me} ${pose.type === "lie" ? styles.lying : ""}`} style={meStyle}>
         {children}
         {pose.type === "sit" && seat ? <div className={styles[`${seat.seat}Front`]} aria-hidden="true" /> : null}
       </div>
-      {pose.type === "lie" ? (
+      )}
+      {!viewer && pose.type === "lie" ? (
         <div
           className={styles.blanket}
           style={{ left: pose.blanket.left, top: pose.blanket.top, width: pose.blanket.width, height: pose.blanket.height }}
