@@ -67,7 +67,7 @@ export default function CourseCard({ course, expanded, onToggle, action, footer 
                     진단 코드 <b className={styles.code}>{joinedCode}</b>
                   </>
                 ) : (
-                  "진단할 때도 쪽지로 받은 교육 코드를 넣어요"
+                  "진단 코드는 교육 코드와 같아요"
                 )}
               </div>
               {course.pretask_url ? (
