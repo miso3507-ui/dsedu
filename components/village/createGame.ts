@@ -53,6 +53,8 @@ export type VillageController = {
   resetView: () => void;
   /** 전광판: 사람들이 모인 곳을 크게 따라가며 보기 */
   followCrowd: () => void;
+  /** 전광판: 마을을 옆으로 돌려 가로로 보기 */
+  setLandscape: (on: boolean) => void;
 };
 
 const STEP_MS = 150;
@@ -130,8 +132,12 @@ class VillageScene extends Phaser.Scene {
       this.input.on("pointermove", (p: Phaser.Input.Pointer) => {
         if (!p.isDown) return;
         this.following = false;
-        cam.scrollX -= (p.x - p.prevPosition.x) / cam.zoom;
-        cam.scrollY -= (p.y - p.prevPosition.y) / cam.zoom;
+        // 화면에서 끈 방향을 (돌린 카메라 기준) 마을 방향으로 바꾼다
+        const dx = p.x - p.prevPosition.x;
+        const dy = p.y - p.prevPosition.y;
+        const r = this.camRot;
+        cam.scrollX -= (dx * Math.cos(r) + dy * Math.sin(r)) / cam.zoom;
+        cam.scrollY -= (-dx * Math.sin(r) + dy * Math.cos(r)) / cam.zoom;
       });
       this.input.on("wheel", (_p: Phaser.Input.Pointer, _o: unknown, _dx: number, dy: number) => {
         this.following = false;
@@ -171,6 +177,11 @@ class VillageScene extends Phaser.Scene {
 
   /** 마을 가로가 화면을 꽉 채우게 크게 보고, 사람들 가운데로 천천히 따라간다 */
   followCrowd() {
+    // 가로 보기는 마을 전체가 이미 크게 꽉 차서 따라갈 필요가 없다
+    if (this.landscape) {
+      this.fitWholeMap();
+      return;
+    }
     const cam = this.cameras.main;
     const fitH = this.scale.height / (ROWS * TILE);
     const fitW = this.scale.width / (COLS * TILE);
@@ -206,8 +217,7 @@ class VillageScene extends Phaser.Scene {
       this.viewZoom = 1;
       this.following = false;
     }
-    const base = Math.min(this.scale.width / (COLS * TILE), this.scale.height / (ROWS * TILE));
-    cam.setZoom(base * this.viewZoom);
+    cam.setZoom(this.fitBase() * this.viewZoom);
     if (recenter || !this.ready) cam.centerOn((COLS * TILE) / 2, (ROWS * TILE) / 2);
     else cam.centerOn(center.x, center.y);
   }
@@ -217,8 +227,7 @@ class VillageScene extends Phaser.Scene {
     const cam = this.cameras.main;
     const center = { x: cam.midPoint.x, y: cam.midPoint.y };
     this.viewZoom = Math.min(4, Math.max(1, this.viewZoom * factor));
-    const base = Math.min(this.scale.width / (COLS * TILE), this.scale.height / (ROWS * TILE));
-    cam.setZoom(base * this.viewZoom);
+    cam.setZoom(this.fitBase() * this.viewZoom);
     cam.centerOn(center.x, center.y);
   }
 
@@ -424,13 +433,21 @@ class VillageScene extends Phaser.Scene {
     this.report();
   }
 
+  /** 건물 그림 (가로 보기에서는 지붕이 위로 오게 돌려 세운다) */
+  private buildingObjs: Phaser.GameObjects.Container[] = [];
+
   private drawBuildings() {
+    for (const o of this.buildingObjs) o.destroy();
+    this.buildingObjs = [];
     for (const b of BUILDING_SPOTS) {
-      const x = b.x * TILE;
-      const y = b.y * TILE;
-      const w = b.w * TILE;
-      const h = b.h * TILE;
-      const g = this.add.graphics().setDepth(y + h);
+      const cx = (b.x + b.w / 2) * TILE;
+      const cy = (b.y + b.h / 2) * TILE;
+      // 가로 보기: 화면에서 차지하는 모양이 가로·세로가 바뀌므로 바꿔 그린다
+      const w = (this.landscape ? b.h : b.w) * TILE;
+      const h = (this.landscape ? b.w : b.h) * TILE;
+      const x = -w / 2;
+      const y = -h / 2;
+      const g = this.add.graphics();
 
       g.fillStyle(0x000000, 0.12);
       g.fillRoundedRect(x + 4, y + h - 10, w - 8, 14, 7);
@@ -448,20 +465,21 @@ class VillageScene extends Phaser.Scene {
       g.fillStyle(0xffffff, 0.18);
       g.fillRoundedRect(x + 8, y + 12, w - 16, 8, 4);
 
+      // 문 (세로 보기는 실제 문 칸 위, 가로 보기는 가운데 아래)
+      const doorX = this.landscape ? 0 : b.door.x * TILE + TILE / 2 - cx;
+
       // 창문
       const winY = wallTop + 14;
       const winCount = Math.max(2, Math.floor((w - 40) / 46));
       for (let i = 0; i < winCount; i++) {
         const wx = x + 20 + (i * (w - 40)) / Math.max(1, winCount - 1) - 10;
-        if (Math.abs(wx + 10 - (b.door.x * TILE + TILE / 2)) < 26) continue;
+        if (Math.abs(wx + 10 - doorX) < 26) continue;
         g.fillStyle(0xbfe6f5, 1);
         g.fillRoundedRect(wx, winY, 20, 18, 5);
         g.lineStyle(2, 0x8a6244, 1);
         g.strokeRoundedRect(wx, winY, 20, 18, 5);
       }
 
-      // 문
-      const doorX = b.door.x * TILE + TILE / 2;
       g.fillStyle(0x9b6b47, 1);
       g.fillRoundedRect(doorX - 11, y + h - 30, 22, 30, { tl: 11, tr: 11, bl: 0, br: 0 });
       g.fillStyle(0xffe066, 1);
@@ -469,14 +487,49 @@ class VillageScene extends Phaser.Scene {
 
       // 이름 팻말
       const label = this.add
-        .text(x + w / 2, y + 6 + (h * 0.42) / 2, BUILDING_NAMES[b.id], this.textStyle(b.id === "hq" ? 20 : 17))
+        .text(0, y + 6 + (h * 0.42) / 2, BUILDING_NAMES[b.id], this.textStyle(b.id === "hq" ? 20 : 17))
         .setOrigin(0.5)
-        .setResolution(2)
-        .setDepth(y + h + 1);
-      const sign = this.add.graphics().setDepth(y + h + 0.5);
+        .setResolution(2);
+      const sign = this.add.graphics();
       sign.fillStyle(COLORS.bubble, 1);
-      sign.fillRoundedRect(label.x - label.width / 2 - 10, label.y - label.height / 2 - 3, label.width + 20, label.height + 6, 12);
+      sign.fillRoundedRect(-label.width / 2 - 10, label.y - label.height / 2 - 3, label.width + 20, label.height + 6, 12);
+
+      const c = this.add.container(cx, cy, [g, sign, label]).setDepth((b.y + b.h) * TILE);
+      c.setRotation(this.upright());
+      this.buildingObjs.push(c);
     }
+  }
+
+  /** 가로 보기 */
+  private landscape = false;
+  /** 카메라를 돌린 각도 */
+  private camRot = 0;
+
+  /** 화면에서 똑바로 서 보이게 하는 회전 (카메라를 돌린 만큼 거꾸로) */
+  private upright() {
+    return this.landscape ? -this.camRot : 0;
+  }
+
+  /** 전광판: 세로로 긴 마을을 옆으로 돌려 넓은 화면에 꽉 차게. 글씨·건물·사람은 똑바로 */
+  setLandscape(on: boolean) {
+    this.landscape = on;
+    const cam = this.cameras.main;
+    this.camRot = on ? Math.PI / 2 : 0;
+    cam.setRotation(this.camRot);
+    if (on) cam.removeBounds();
+    else cam.setBounds(0, 0, COLS * TILE, ROWS * TILE);
+    this.drawBuildings();
+    for (const p of this.peers.values()) p.c.setRotation(this.upright());
+    // 세로로 돌아오면 다시 사람들을 따라간다
+    if (on) this.fitWholeMap();
+    else this.followCrowd();
+  }
+
+  /** 마을 전체가 꼭 맞는 배율 */
+  private fitBase() {
+    const mw = (this.landscape ? ROWS : COLS) * TILE;
+    const mh = (this.landscape ? COLS : ROWS) * TILE;
+    return Math.min(this.scale.width / mw, this.scale.height / mh);
   }
 
   private handleTap(wx: number, wy: number) {
@@ -652,6 +705,7 @@ class VillageScene extends Phaser.Scene {
           if (!sprite.active) return;
           sprite.setTexture(key).setVisible(true);
         });
+        c.setRotation(this.upright());
         peer = { c, sprite, pose: "stand", swim: null, ripple: null };
         this.peers.set(p.id, peer);
       }
@@ -759,5 +813,6 @@ export function createVillageGame(parent: HTMLElement, opts: VillageOptions): Vi
     zoomBy: (f) => whenReady(() => scene.zoomBy(f)),
     resetView: () => whenReady(() => scene.fitWholeMap()),
     followCrowd: () => whenReady(() => scene.followCrowd()),
+    setLandscape: (on) => whenReady(() => scene.setLandscape(on)),
   };
 }

@@ -35,8 +35,11 @@ export default function BoardClient() {
   const [feed, setFeed] = useState<Heard[]>([]);
   const [now, setNow] = useState<Date | null>(null);
   const courses = useCourses();
-  // 마을만 크게: 층 방들을 숨기고 마을이 화면을 다 쓴다
-  const [bigMap, setBigMap] = useState(false);
+  // 가로로 보기: 세로로 긴 마을을 옆으로 돌려 넓은 화면에 꽉 차게
+  const [landscape, setLandscape] = useState(false);
+  useEffect(() => {
+    gameRef.current?.setLandscape(landscape);
+  }, [landscape, mapStatus]);
   const [qr, setQr] = useState<string | null>(null);
 
   // 이 화면 주소의 첫 화면(/)으로 들어오는 QR
@@ -136,27 +139,15 @@ export default function BoardClient() {
         <span className={styles.clock}>{clock}</span>
       </header>
 
-      <div className={`${styles.body} ${bigMap ? styles.bigMap : ""}`}>
+      <div className={styles.body}>
         <section className={styles.mapCard} aria-label="마을">
           <div className={styles.mapTitle}>
             마을 <span>{village.length}명</span>
           </div>
           <div ref={hostRef} className={styles.map} />
           <div className={styles.zoom}>
-            <button type="button" aria-label="크게" onClick={() => gameRef.current?.zoomBy(1.25)}>
-              ＋
-            </button>
-            <button type="button" aria-label="작게" onClick={() => gameRef.current?.zoomBy(1 / 1.25)}>
-              －
-            </button>
-            <button type="button" onClick={() => gameRef.current?.followCrowd()}>
-              사람들 따라가기
-            </button>
-            <button type="button" onClick={() => gameRef.current?.resetView()}>
-              전체 보기
-            </button>
-            <button type="button" className={styles.zoomMain} onClick={() => setBigMap((v) => !v)}>
-              {bigMap ? "층 방도 함께 보기" : "마을만 크게"}
+            <button type="button" className={styles.zoomMain} onClick={() => setLandscape((v) => !v)}>
+              {landscape ? "세로로 보기" : "가로로 보기"}
             </button>
           </div>
           {mapStatus === "loading" ? <div className={styles.overlay}>마을을 불러오고 있어요…</div> : null}
