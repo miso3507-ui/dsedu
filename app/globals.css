@@ -1,0 +1,55 @@
+:root {
+  --sky: #bfe6f5;
+  --grass: #9bd17a;
+  --path: #f2dfae;
+  --bubble: #fff9ec;
+  --text: #4a3f35;
+  --button: #3ba776;
+  --error: #d64545;
+  --radius-lg: 24px;
+  --radius-md: 16px;
+  --phone-width: 390px;
+}
+
+* {
+  box-sizing: border-box;
+  padding: 0;
+  margin: 0;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  background: var(--sky);
+  color: var(--text);
+  font-family: var(--font-body), sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  display: flex;
+  justify-content: center;
+}
+
+/* 휴대폰 세로 폭 기준. PC에서는 가운데 정렬한 휴대폰 폭으로 보인다. */
+.phone {
+  width: 100%;
+  max-width: var(--phone-width);
+  min-height: 100dvh;
+  background: var(--grass);
+  position: relative;
+  overflow-x: hidden;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-title), sans-serif;
+  font-weight: 400;
+}
+
+a {
+  color: inherit;
+}
