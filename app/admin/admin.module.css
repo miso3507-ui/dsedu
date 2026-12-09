@@ -1,0 +1,164 @@
+.main {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bubble);
+}
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  background: #4a3f35;
+  color: #fff9ec;
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+}
+
+.title {
+  font-size: 22px;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+}
+
+.center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 40px 16px;
+  font-size: 17px;
+  text-align: center;
+}
+
+.full {
+  width: 100%;
+}
+
+.notice {
+  padding: 12px 16px;
+  font-size: 16px;
+  background: #dff2e6;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 14px 16px;
+}
+
+.cardHead {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cardTitle {
+  font-size: 19px;
+}
+
+.code {
+  flex: none;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--button);
+  color: #fff;
+  font-family: var(--font-title), sans-serif;
+  font-size: 16px;
+  letter-spacing: 1px;
+}
+
+.meta {
+  font-size: 16px;
+}
+
+.ended {
+  font-size: 16px;
+  color: #b0642a;
+}
+
+.card > button {
+  margin-top: 6px;
+}
+
+.login,
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 16px;
+  padding: 20px 16px;
+}
+
+.formTitle {
+  font-size: 21px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.label {
+  font-family: var(--font-title), sans-serif;
+  font-size: 17px;
+}
+
+.req {
+  color: var(--error);
+}
+
+.input {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 3px solid #e6d7b8;
+  border-radius: var(--radius-md);
+  background: #fff;
+  font-size: 17px;
+  color: var(--text);
+  outline: none;
+}
+
+.input:focus {
+  border-color: var(--button);
+}
+
+.row2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.help {
+  font-size: 16px;
+  opacity: 0.75;
+}
+
+.warn {
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: #f6e3d3;
+  color: #b0642a;
+  font-size: 16px;
+}
+
+.error {
+  font-size: 16px;
+  color: var(--error);
+}

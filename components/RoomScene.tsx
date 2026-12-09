@@ -8,7 +8,7 @@ import styles from "./RoomScene.module.css";
 // 건물 안 방 그림. 층마다 가구만 다르다. (CSS로 직접 그림)
 // 바닥을 누르면 캐릭터가 걸어가고, 반짝이는 가구를 누르면 앉기·눕기·물 주기를 한다.
 
-export type Seat = "desk" | "chair" | "bench";
+export type Seat = "desk" | "chair" | "bench" | "stool";
 
 /** 방마다 앉는 자리의 높이와 앞판 모양 (bottom %) */
 const SEATS: Partial<Record<RoomKind, { seat: Seat; y: number }>> = {
@@ -17,10 +17,11 @@ const SEATS: Partial<Record<RoomKind, { seat: Seat; y: number }>> = {
   classroom: { seat: "desk", y: 26 },
   hall: { seat: "chair", y: 12 },
   cafe: { seat: "bench", y: 14 },
+  comics: { seat: "stool", y: 22 },
 };
 
 /** 눌러서 쓰는 가구. cafe·library는 창을 여는 일이라 방 밖(부모)에서 처리한다 */
-export type RoomObject = "seat" | "bed" | "plant" | "cafe" | "library";
+export type RoomObject = "seat" | "bed" | "plant" | "cafe" | "library" | "pizza";
 
 type Rect = { left: number; top: number; width: number; height: number };
 
@@ -34,7 +35,7 @@ type Props = {
   label: string;
   children?: ReactNode;
   /** 카페 카운터·책장을 눌렀을 때 */
-  onOpen?: (obj: "cafe" | "library") => void;
+  onOpen?: (obj: "cafe" | "library" | "pizza") => void;
   /** 캐릭터 말풍선 */
   onSay?: (text: string) => void;
 };
@@ -65,7 +66,7 @@ export default function RoomScene({ kind, label, children, onOpen, onSay }: Prop
     const obj = objEl?.dataset.obj as RoomObject | undefined;
     const box = objEl?.getBoundingClientRect();
 
-    if (obj === "cafe" || obj === "library") {
+    if (obj === "cafe" || obj === "library" || obj === "pizza") {
       onOpen?.(obj);
       return;
     }
@@ -182,7 +183,9 @@ function wallItems(kind: RoomKind) {
       return (
         <>
           <div className={styles.bookshelf} />
-          <div className={`${styles.bookshelf} ${styles.bookshelfRight}`} />
+          <div className={styles.pizzaBoard} data-obj="pizza">
+            PIZZA
+          </div>
         </>
       );
   }
@@ -201,10 +204,11 @@ function floorItems(kind: RoomKind) {
       );
     case "meeting":
       return (
-        <>
-          <div className={styles.longTable} data-obj="seat" />
-          <div className={styles.plant} />
-        </>
+        <div className={styles.deskRow}>
+          <div className={styles.desk} data-obj="seat" />
+          <div className={styles.desk} data-obj="seat" />
+          <div className={styles.desk} data-obj="seat" />
+        </div>
       );
     case "cafe":
       return (
@@ -235,8 +239,9 @@ function floorItems(kind: RoomKind) {
     case "comics":
       return (
         <>
-          <div className={styles.rug} />
-          <div className={styles.beanbag} />
+          <div className={`${styles.cafeTable} ${styles.cafeTableA}`} data-obj="seat" />
+          <div className={`${styles.cafeTable} ${styles.cafeTableB}`} data-obj="seat" />
+          <div className={styles.pizzaCounter} data-obj="pizza" />
         </>
       );
   }

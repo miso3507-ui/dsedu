@@ -1,0 +1,407 @@
+"use client";
+
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { BUILDING_NAMES, FLOORS } from "@/lib/buildings";
+import type { CourseInput } from "@/lib/course-input";
+import { formatCourseWhen, kstDateKey, TZ } from "@/lib/date";
+import styles from "./admin.module.css";
+
+type AdminCourse = {
+  id: string;
+  title: string;
+  code: string;
+  starts_at: string;
+  ends_at: string;
+  building: "hq" | "training";
+  floor: number | null;
+  room: string;
+  topic: string | null;
+  pretask_title: string | null;
+  pretask_url: string | null;
+  pretask_due: string | null;
+  meal: string | null;
+};
+
+type View =
+  | { name: "loading" }
+  | { name: "login" }
+  | { name: "list" }
+  | { name: "edit"; course: AdminCourse | null }
+  | { name: "error" };
+
+const hmFmt = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false });
+
+const EMPTY: CourseInput = {
+  title: "",
+  date: "",
+  start: "09:00",
+  end: "17:00",
+  building: "hq",
+  floor: 3,
+  room: "3층 회의실",
+  topic: "",
+  pretask_title: "",
+  pretask_url: "",
+  pretask_due: "",
+  meal: "",
+};
+
+function toInput(c: AdminCourse): CourseInput {
+  return {
+    title: c.title,
+    date: kstDateKey(new Date(c.starts_at)),
+    start: hmFmt.format(new Date(c.starts_at)),
+    end: hmFmt.format(new Date(c.ends_at)),
+    building: c.building,
+    floor: c.floor ?? FLOORS[c.building][0].floor,
+    room: c.room,
+    topic: c.topic ?? "",
+    pretask_title: c.pretask_title ?? "",
+    pretask_url: c.pretask_url ?? "",
+    pretask_due: c.pretask_due ?? "",
+    meal: c.meal ?? "",
+  };
+}
+
+const floorRoom = (building: "hq" | "training", floor: number) =>
+  `${floor}층 ${FLOORS[building].find((f) => f.floor === floor)?.name ?? ""}`.trim();
+
+export default function AdminClient() {
+  const [view, setView] = useState<View>({ name: "loading" });
+  const [courses, setCourses] = useState<AdminCourse[]>([]);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const res = await fetch("/api/admin/courses", { cache: "no-store" });
+      if (res.status === 401) return setView({ name: "login" });
+      if (!res.ok) throw new Error(String(res.status));
+      const json = (await res.json()) as { courses: AdminCourse[] };
+      setCourses(json.courses);
+      setView({ name: "list" });
+    } catch {
+      setView({ name: "error" });
+    }
+  }, []);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    load();
+  }, [load]);
+
+  async function logout() {
+    await fetch("/api/admin/logout", { method: "POST" }).catch(() => null);
+    setCourses([]);
+    setView({ name: "login" });
+  }
+
+  return (
+    <main className={styles.main}>
+      <header className={styles.topbar}>
+        <h1 className={styles.title}>관리자 모드</h1>
+        {view.name === "list" || view.name === "edit" ? (
+          <button type="button" className="btn btnLight btnSmall" onClick={logout}>
+            나가기
+          </button>
+        ) : null}
+      </header>
+
+      {view.name === "loading" ? <p className={styles.center}>불러오고 있어요…</p> : null}
+      {view.name === "error" ? (
+        <div className={styles.center}>
+          <p>불러오지 못했어요</p>
+          <button type="button" className="btn btnSmall" onClick={load}>
+            다시 시도
+          </button>
+        </div>
+      ) : null}
+      {view.name === "login" ? <Login onDone={load} /> : null}
+
+      {view.name === "list" ? (
+        <section className={styles.body}>
+          {notice ? (
+            <p className={`bubble ${styles.notice}`} role="status">
+              {notice}
+            </p>
+          ) : null}
+          <button
+            type="button"
+            className={`btn ${styles.full}`}
+            onClick={() => {
+              setNotice(null);
+              setView({ name: "edit", course: null });
+            }}
+          >
+            새 교육 추가
+          </button>
+          {courses.length === 0 ? <p className={styles.center}>아직 넣은 교육이 없어요</p> : null}
+          {courses.map((c) => (
+            <article key={c.id} className={`bubble ${styles.card}`}>
+              <div className={styles.cardHead}>
+                <h2 className={styles.cardTitle}>{c.title}</h2>
+                <span className={styles.code}>코드 {c.code}</span>
+              </div>
+              <p className={styles.meta}>{formatCourseWhen(c.starts_at, c.ends_at)}</p>
+              <p className={styles.meta}>
+                {BUILDING_NAMES[c.building]} {c.room}
+              </p>
+              {new Date(c.ends_at) < new Date() ? <p className={styles.ended}>끝난 교육</p> : null}
+              <button
+                type="button"
+                className="btn btnLight btnSmall"
+                onClick={() => {
+                  setNotice(null);
+                  setView({ name: "edit", course: c });
+                }}
+              >
+                고치기
+              </button>
+            </article>
+          ))}
+        </section>
+      ) : null}
+
+      {view.name === "edit" ? (
+        <CourseForm
+          course={view.course}
+          onCancel={() => setView({ name: "list" })}
+          onSaved={(saved, wasNew) => {
+            setNotice(
+              wasNew
+                ? `"${saved.title}"을 넣었어요. 교육 코드는 ${saved.code}예요. 쪽지에 적어 주세요`
+                : `"${saved.title}"을 고쳤어요. 교육 코드는 ${saved.code}예요`,
+            );
+            load();
+          }}
+          onLoggedOut={() => setView({ name: "login" })}
+        />
+      ) : null}
+    </main>
+  );
+}
+
+function Login({ onDone }: { onDone: () => void }) {
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!password) return setError("비밀번호를 넣어 주세요");
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/admin/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password }),
+      });
+      const json = (await res.json().catch(() => ({}))) as { left?: number; minutes?: number };
+      if (res.ok) return onDone();
+      if (res.status === 429) setError(`여러 번 틀려서 잠겼어요. ${json.minutes ?? 15}분 뒤에 다시 해 주세요`);
+      else if (res.status === 401)
+        setError(json.left ? `비밀번호가 달라요. ${json.left}번 더 틀리면 잠겨요` : "비밀번호가 달라요. 이제 잠겼어요");
+      else setError("연결이 불안정해요. 잠시 뒤 다시 눌러 주세요");
+    } catch {
+      setError("연결이 불안정해요. 잠시 뒤 다시 눌러 주세요");
+    } finally {
+      setBusy(false);
+      setPassword("");
+    }
+  }
+
+  return (
+    <form className={`bubble ${styles.login}`} onSubmit={submit} noValidate>
+      <label htmlFor="admin-pw" className={styles.label}>
+        관리자 비밀번호
+      </label>
+      <input
+        id="admin-pw"
+        className={styles.input}
+        type="password"
+        inputMode="numeric"
+        autoComplete="current-password"
+        value={password}
+        onChange={(e) => setPassword(e.target.value)}
+      />
+      {error ? (
+        <p className={styles.error} role="alert">
+          {error}
+        </p>
+      ) : null}
+      <button type="submit" className={`btn ${styles.full}`} disabled={busy}>
+        {busy ? "확인하고 있어요…" : "들어가기"}
+      </button>
+    </form>
+  );
+}
+
+function CourseForm({
+  course,
+  onCancel,
+  onSaved,
+  onLoggedOut,
+}: {
+  course: AdminCourse | null;
+  onCancel: () => void;
+  onSaved: (saved: AdminCourse, wasNew: boolean) => void;
+  onLoggedOut: () => void;
+}) {
+  const [v, setV] = useState<CourseInput>(course ? toInput(course) : EMPTY);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const set = <K extends keyof CourseInput>(k: K, value: CourseInput[K]) => setV((cur) => ({ ...cur, [k]: value }));
+
+  // 건물·층을 바꾸면 장소 이름이 자동 이름 그대로일 때만 따라 바꾼다
+  function setPlace(building: "hq" | "training", floor: number) {
+    setV((cur) => {
+      const auto = cur.room === "" || cur.room === floorRoom(cur.building, cur.floor);
+      return { ...cur, building, floor, room: auto ? floorRoom(building, floor) : cur.room };
+    });
+  }
+
+  const codeWillChange = course !== null && v.date !== kstDateKey(new Date(course.starts_at));
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch(course ? `/api/admin/courses/${course.id}` : "/api/admin/courses", {
+        method: course ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(v),
+      });
+      const json = (await res.json().catch(() => ({}))) as { course?: AdminCourse; error?: string };
+      if (res.status === 401) return onLoggedOut();
+      if (res.ok && json.course) return onSaved(json.course, course === null);
+      setError(res.status === 400 && json.error ? json.error : "저장하지 못했어요. 잠시 뒤 다시 눌러 주세요");
+    } catch {
+      setError("연결이 불안정해요. 잠시 뒤 다시 눌러 주세요");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form className={`bubble ${styles.form}`} onSubmit={submit} noValidate>
+      <h2 className={styles.formTitle}>{course ? "교육 고치기" : "새 교육 추가"}</h2>
+
+      <Field label="교육 이름" required>
+        <input className={styles.input} value={v.title} maxLength={60} onChange={(e) => set("title", e.target.value)} />
+      </Field>
+      <Field label="날짜" required>
+        <input className={styles.input} type="date" value={v.date} onChange={(e) => set("date", e.target.value)} />
+      </Field>
+      <div className={styles.row2}>
+        <Field label="시작" required>
+          <input className={styles.input} type="time" value={v.start} onChange={(e) => set("start", e.target.value)} />
+        </Field>
+        <Field label="끝" required>
+          <input className={styles.input} type="time" value={v.end} onChange={(e) => set("end", e.target.value)} />
+        </Field>
+      </div>
+      <div className={styles.row2}>
+        <Field label="건물" required>
+          <select
+            className={styles.input}
+            value={v.building}
+            onChange={(e) => {
+              const b = e.target.value as "hq" | "training";
+              setPlace(b, FLOORS[b][0].floor);
+            }}
+          >
+            <option value="hq">본사</option>
+            <option value="training">연수원</option>
+          </select>
+        </Field>
+        <Field label="층" required>
+          <select className={styles.input} value={v.floor} onChange={(e) => setPlace(v.building, Number(e.target.value))}>
+            {FLOORS[v.building].map((f) => (
+              <option key={f.floor} value={f.floor}>
+                {f.floor}층 {f.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+      </div>
+      <Field label="장소 이름" required help="예: 3층 3·4회의실">
+        <input className={styles.input} value={v.room} maxLength={40} onChange={(e) => set("room", e.target.value)} />
+      </Field>
+      <Field label="교육 주제">
+        <input className={styles.input} value={v.topic} maxLength={100} onChange={(e) => set("topic", e.target.value)} />
+      </Field>
+      <Field label="사전 과제" help="제목에 '진단'이 들어가면 '진단 코드는 교육 코드와 같아요'가 보여요">
+        <input
+          className={styles.input}
+          value={v.pretask_title}
+          maxLength={100}
+          onChange={(e) => set("pretask_title", e.target.value)}
+        />
+      </Field>
+      <Field label="사전 과제 링크" help="비워 두면 '링크는 곧 알려 드릴게요'가 보여요">
+        <input
+          className={styles.input}
+          type="url"
+          inputMode="url"
+          placeholder="https://"
+          value={v.pretask_url}
+          onChange={(e) => set("pretask_url", e.target.value)}
+        />
+      </Field>
+      <Field label="사전 과제 마감일" help="이날 오전 9시에 알림이 가요">
+        <input
+          className={styles.input}
+          type="date"
+          value={v.pretask_due}
+          onChange={(e) => set("pretask_due", e.target.value)}
+        />
+      </Field>
+      <Field label="식사" help="예: 점심 도시락, 저녁식사 · 장소 미정">
+        <input className={styles.input} value={v.meal} maxLength={60} onChange={(e) => set("meal", e.target.value)} />
+      </Field>
+
+      {codeWillChange ? (
+        <p className={styles.warn}>날짜를 바꾸면 교육 코드도 새 날짜로 바뀌어요. 이미 보낸 쪽지의 코드는 쓸 수 없게 돼요</p>
+      ) : null}
+      {!course ? <p className={styles.help}>교육 코드는 저장하면 날짜(월일 4자리)로 자동으로 만들어져요</p> : null}
+      {error ? (
+        <p className={styles.error} role="alert">
+          {error}
+        </p>
+      ) : null}
+
+      <div className={styles.row2}>
+        <button type="button" className="btn btnLight" onClick={onCancel} disabled={busy}>
+          취소
+        </button>
+        <button type="submit" className="btn" disabled={busy}>
+          {busy ? "저장하고 있어요…" : "저장하기"}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function Field({
+  label,
+  required,
+  help,
+  children,
+}: {
+  label: string;
+  required?: boolean;
+  help?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <label className={styles.field}>
+      <span className={styles.label}>
+        {label}
+        {required ? <span className={styles.req}> *</span> : null}
+      </span>
+      {children}
+      {help ? <span className={styles.help}>{help}</span> : null}
+    </label>
+  );
+}

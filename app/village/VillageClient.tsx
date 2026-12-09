@@ -9,6 +9,8 @@ import { spotOf } from "@/lib/village-map";
 import type { VillageController } from "@/components/village/createGame";
 import styles from "./village.module.css";
 
+const GOING_TEXT: Record<BuildingId, string> = { home: "My홈으로", hq: "본사로", training: "연수원으로" };
+
 // ② 마을
 export default function VillageClient() {
   const router = useRouter();
@@ -17,6 +19,7 @@ export default function VillageClient() {
   const gameRef = useRef<VillageController | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [intro, setIntro] = useState(false);
+  const [going, setGoing] = useState<BuildingId | null>(null);
 
   useEffect(() => {
     if (!me || !hostRef.current) return;
@@ -47,7 +50,10 @@ export default function VillageClient() {
         });
         setStatus("ready");
         if (from || go) window.history.replaceState(null, "", "/village");
-        if (isBuildingId(go)) gameRef.current.walkToBuilding(go);
+        if (isBuildingId(go)) {
+          setGoing(go);
+          gameRef.current.walkToBuilding(go);
+        }
       } catch (err) {
         console.error("[village]", err);
         if (!destroyed) setStatus("error");
@@ -80,7 +86,7 @@ export default function VillageClient() {
         <span className={styles.count}>지금 나 혼자예요</span>
       </header>
 
-      <div className={styles.stage}>
+      <div className={styles.stage} onPointerDown={() => setGoing(null)}>
         <div ref={hostRef} className={styles.canvas} />
         {status === "loading" ? <div className={styles.overlay}>마을을 불러오고 있어요…</div> : null}
         {status === "error" ? (
@@ -91,7 +97,12 @@ export default function VillageClient() {
             </button>
           </div>
         ) : null}
-        {intro ? (
+        {going ? (
+          <div className={`bubble ${styles.toast}`} role="status">
+            {GOING_TEXT[going]} 걸어가고 있어요
+          </div>
+        ) : null}
+        {intro && !going ? (
           <div className={`bubble ${styles.toast}`} role="status">
             먼저 My홈에서 내 교육을 확인하세요
           </div>

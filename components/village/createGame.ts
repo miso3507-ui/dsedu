@@ -62,6 +62,8 @@ class VillageScene extends Phaser.Scene {
   private walking: Phaser.Tweens.TweenChain | null = null;
   private bubble: Phaser.GameObjects.Container | null = null;
   private marker!: Phaser.GameObjects.Graphics;
+  /** 걸어갈 길에 찍는 점 (남은 칸만) */
+  private trail!: Phaser.GameObjects.Graphics;
   private pendingTarget: BuildingId | null = null;
   private pendingSit: Bench | null = null;
   private sitting = false;
@@ -88,6 +90,7 @@ class VillageScene extends Phaser.Scene {
     this.drawBenches();
 
     this.marker = this.add.graphics().setDepth(1);
+    this.trail = this.add.graphics().setDepth(1);
 
     const pos = center(this.tile);
     const sprite = this.add.image(0, 0, "me").setScale(0.5).setOrigin(0.5, 0.85);
@@ -396,9 +399,11 @@ class VillageScene extends Phaser.Scene {
     const path = findPath(this.tile, target);
     this.walking?.stop();
     this.walking = null;
+    this.trail.clear();
     if (!path) return;
 
     this.showMarker(target);
+    this.drawTrail(path);
     if (path.length === 0) {
       this.arrive();
       return;
@@ -420,6 +425,7 @@ class VillageScene extends Phaser.Scene {
           onUpdate: () => this.player.setDepth(this.player.y),
           onComplete: () => {
             this.tile = p;
+            this.drawTrail(path.slice(path.indexOf(p) + 1));
           },
         };
       }),
@@ -438,6 +444,15 @@ class VillageScene extends Phaser.Scene {
     });
   }
 
+  private drawTrail(rest: Point[]) {
+    this.trail.clear();
+    this.trail.fillStyle(0xffffff, 0.85);
+    for (const p of rest) {
+      const c = center(p);
+      this.trail.fillCircle(c.x, c.y + 4, 3.5);
+    }
+  }
+
   private showMarker(p: Point) {
     const c = center(p);
     this.marker.clear();
@@ -449,6 +464,7 @@ class VillageScene extends Phaser.Scene {
 
   private arrive() {
     this.marker.clear();
+    this.trail.clear();
     const id = this.pendingTarget;
     this.pendingTarget = null;
     const bench = this.pendingSit;

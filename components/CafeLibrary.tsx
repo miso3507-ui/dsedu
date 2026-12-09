@@ -4,12 +4,18 @@ import styles from "./CafeLibrary.module.css";
 
 // 본사 5층 놀이: 커피 주문, 책 빌리기 흉내. 서버·DB에 저장하지 않는다.
 
-export type Held = { kind: "cup"; color: string } | { kind: "book"; color: string };
+export type Held = { kind: "cup" | "book" | "pizza"; color: string };
 
 const MENU = [
   { name: "아메리카노", color: "#6B4A35" },
   { name: "카페라테", color: "#C9A27E" },
   { name: "녹차라테", color: "#8DBF5A" },
+];
+
+const PIZZAS = [
+  { name: "치즈 피자", color: "#F2C94C" },
+  { name: "페퍼로니 피자", color: "#D9604C" },
+  { name: "고구마 피자", color: "#E8A35B" },
 ];
 
 const BOOKS = [
@@ -19,7 +25,7 @@ const BOOKS = [
   { name: "숲속 마을 그림책", color: "#E8B931" },
 ];
 
-type Props = { show: "cafe" | "library"; onPick: (held: Held, message: string) => void };
+type Props = { show: "cafe" | "library" | "pizza"; onPick: (held: Held, message: string) => void };
 
 export default function CafeLibrary({ show, onPick }: Props) {
   return (
@@ -34,6 +40,22 @@ export default function CafeLibrary({ show, onPick }: Props) {
                 type="button"
                 className="btn btnSmall"
                 onClick={() => onPick({ kind: "cup", color: m.color }, `${m.name} 나왔어요!`)}
+              >
+                주문하기
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : show === "pizza" ? (
+        <ul className={styles.items}>
+          {PIZZAS.map((m) => (
+            <li key={m.name} className={styles.item}>
+              <HeldIcon held={{ kind: "pizza", color: m.color }} />
+              <span className={styles.name}>{m.name}</span>
+              <button
+                type="button"
+                className="btn btnSmall"
+                onClick={() => onPick({ kind: "pizza", color: m.color }, `${m.name} 나왔어요!`)}
               >
                 주문하기
               </button>
@@ -64,6 +86,9 @@ export default function CafeLibrary({ show, onPick }: Props) {
 
 /** 손에 든 컵·책 (CSS로 그림) */
 export function HeldIcon({ held }: { held: Held }) {
+  if (held.kind === "pizza") {
+    return <span className={styles.slice} style={{ borderTopColor: held.color }} aria-hidden="true" />;
+  }
   if (held.kind === "cup") {
     return (
       <span className={styles.cup} aria-hidden="true">
