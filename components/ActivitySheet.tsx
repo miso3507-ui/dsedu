@@ -3,10 +3,10 @@
 import { useEffect, type ReactNode } from "react";
 import styles from "./ActivitySheet.module.css";
 
-type Props = { open: boolean; onClose: () => void; children: ReactNode };
+type Props = { open: boolean; title: string; onClose: () => void; children: ReactNode };
 
-/** [활동] 버튼을 누르면 아래에서 올라오는 창 */
-export default function ActivitySheet({ open, onClose, children }: Props) {
+/** 카페 카운터·책장을 누르면 아래에서 올라오는 창 */
+export default function ActivitySheet({ open, title, onClose, children }: Props) {
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -28,7 +28,7 @@ export default function ActivitySheet({ open, onClose, children }: Props) {
       >
         <div className={styles.head}>
           <h2 id="activity-title" className={styles.title}>
-            무엇을 할까요?
+            {title}
           </h2>
           <button type="button" className="btn btnLight btnSmall" onClick={onClose}>
             닫기

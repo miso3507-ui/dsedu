@@ -1,8 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import ActivitySheet, { ActivityButton } from "@/components/ActivitySheet";
 import { useMe } from "@/components/useNickname";
 import { isBuildingId, type BuildingId } from "@/lib/buildings";
 import { hasSeenIntro, markIntroSeen } from "@/lib/storage";
@@ -18,8 +17,6 @@ export default function VillageClient() {
   const gameRef = useRef<VillageController | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [intro, setIntro] = useState(false);
-  const [activity, setActivity] = useState(false);
-  const closeActivity = useCallback(() => setActivity(false), []);
 
   useEffect(() => {
     if (!me || !hostRef.current) return;
@@ -105,32 +102,11 @@ export default function VillageClient() {
         <button type="button" className="btn btnLight" onClick={() => gameRef.current?.greet("안녕하세요!")}>
           인사하기
         </button>
-        <button type="button" className="btn btnLight" onClick={() => setActivity(true)}>
-          활동
-        </button>
         <button type="button" className="btn" onClick={() => gameRef.current?.walkToBuilding("home")}>
           My홈
         </button>
       </footer>
 
-      <ActivitySheet open={activity} onClose={closeActivity}>
-        <ActivityButton
-          onClick={() => {
-            setActivity(false);
-            gameRef.current?.sitNearestBench();
-          }}
-        >
-          벤치에 앉기
-        </ActivityButton>
-        <ActivityButton
-          onClick={() => {
-            setActivity(false);
-            gameRef.current?.swim();
-          }}
-        >
-          연못에서 수영하기
-        </ActivityButton>
-      </ActivitySheet>
     </main>
   );
 }

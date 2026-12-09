@@ -348,3 +348,34 @@
   box-shadow: 0 6px 0 -2px #8a6244;
   pointer-events: none;
 }
+
+/* 누를 수 있는 가구: 살짝 반짝여서 알려 준다 */
+.room [data-obj] {
+  cursor: pointer;
+  animation: glow 2.4s ease-in-out infinite;
+}
+
+@keyframes glow {
+  0%,
+  100% {
+    filter: none;
+  }
+  50% {
+    filter: brightness(1.12) drop-shadow(0 0 4px rgba(255, 255, 255, 0.9));
+  }
+}
+
+.hint {
+  position: absolute;
+  left: 50%;
+  top: 26px;
+  transform: translateX(-50%);
+  z-index: 3;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  padding: 2px 12px;
+  border-radius: 999px;
+  background: rgba(255, 249, 236, 0.92);
+  font-size: 16px;
+  pointer-events: none;
+}

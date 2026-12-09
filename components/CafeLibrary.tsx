@@ -19,13 +19,12 @@ const BOOKS = [
   { name: "숲속 마을 그림책", color: "#E8B931" },
 ];
 
-type Props = { onPick: (held: Held, message: string) => void };
+type Props = { show: "cafe" | "library"; onPick: (held: Held, message: string) => void };
 
-export default function CafeLibrary({ onPick }: Props) {
+export default function CafeLibrary({ show, onPick }: Props) {
   return (
     <div className={styles.wrap}>
-      <section className={styles.box}>
-        <h2 className={styles.heading}>카페</h2>
+      {show === "cafe" ? (
         <ul className={styles.items}>
           {MENU.map((m) => (
             <li key={m.name} className={styles.item}>
@@ -41,10 +40,7 @@ export default function CafeLibrary({ onPick }: Props) {
             </li>
           ))}
         </ul>
-      </section>
-
-      <section className={styles.box}>
-        <h2 className={styles.heading}>The Library</h2>
+      ) : (
         <ul className={styles.items}>
           {BOOKS.map((b) => (
             <li key={b.name} className={styles.item}>
@@ -60,8 +56,7 @@ export default function CafeLibrary({ onPick }: Props) {
             </li>
           ))}
         </ul>
-      </section>
-
+      )}
       <p className={styles.note}>놀이용이라 실제 주문·대여는 되지 않아요</p>
     </div>
   );

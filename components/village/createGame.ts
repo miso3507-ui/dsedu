@@ -355,6 +355,11 @@ class VillageScene extends Phaser.Scene {
 
   private handleTap(wx: number, wy: number) {
     const tile = { x: Math.floor(wx / TILE), y: Math.floor(wy / TILE) };
+    // 연못을 누르면 수영. 이미 헤엄치는 중이면 그대로 둔다
+    if (GRID[tile.y]?.[tile.x] === "water") {
+      if (!this.swimTween) this.swim();
+      return;
+    }
     this.standUp();
     this.pendingSit = null;
     const bench = benchAt(tile);

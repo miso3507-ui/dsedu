@@ -49,6 +49,7 @@
 - 2026-12-09 · 놀이 추가 (사용자 요청, PRD 반영): 본사 5층 카페 주문하기·The Library 빌리기 흉내(`components/CafeLibrary`, 손에 컵·책, 저장 안 함), 마을 벤치 3개 앉기(`BENCHES` in `lib/village-map.ts`). 건물 안 스크롤은 `.phone` 틀 안에서 일어나서 `window.scrollTo`가 안 됨 → `main.scrollIntoView`
 - 2026-12-09 · [활동] 버튼(`components/ActivitySheet`): 마을 벤치에 앉기(가장 가까운 벤치), 회의실·교육장 책상에 앉기, 강당 의자에 앉기, 5층 카페·책 빌리기·내려놓기. 건물 안 방에서도 바닥을 누르면 걸어감(`RoomScene` 위치 %, CSS transition)
 - 2026-12-09 · 마을 연못 수영하기, 본사 5층 벤치(앉은 채 커피·책). 두 번째 교육 '승진자 연수' 추가: 2027-01-29(금) 09:00~17:00, 연수원 4층 교육장, 코드 0129. 주제·사전 과제·식사는 아직 없음(받으면 채움). 교육 추가는 `supabase/courses/*.json` + `npm run add:course -- 파일`(중복이면 넣지 않음)
+- 2026-12-09 · 사용자 요청으로 [활동] 버튼을 없애고 물건을 눌러서 하게 바꿈: 마을 연못 누르면 수영, 방 안 가구에 `data-obj`(seat/cafe/library) + 반짝임, 카페·책장은 `ActivitySheet`(제목 prop) 창
 
 ## 진행 중
 

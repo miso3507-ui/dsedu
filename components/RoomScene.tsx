@@ -19,6 +19,9 @@ export const SEATS: Partial<Record<RoomKind, { seat: Seat; x: number; y: number 
 
 type Pos = { x: number; y: number };
 
+/** 눌러서 쓰는 가구 */
+export type RoomObject = "seat" | "cafe" | "library";
+
 type Props = {
   kind: RoomKind;
   label: string;
@@ -27,15 +30,29 @@ type Props = {
   seated?: boolean;
   /** 앉아 있을 때 바닥을 누르면 일어난다 */
   onStand?: () => void;
+  /** 책상·의자·벤치, 카페 카운터, 책장을 눌렀을 때 */
+  onObject?: (obj: RoomObject) => void;
+  /** 방 위쪽에 띄우는 짧은 안내 */
+  hint?: string;
 };
 
-export default function RoomScene({ kind, label, children, seated, onStand }: Props) {
+export default function RoomScene({ kind, label, children, seated, onStand, onObject, hint }: Props) {
   const [pos, setPos] = useState<Pos>({ x: 50, y: 10 });
   const seat = seated ? SEATS[kind] : undefined;
   const shown = seat ?? pos;
 
   function onTap(e: MouseEvent<HTMLElement>) {
-    if ((e.target as HTMLElement).closest("button, a")) return;
+    const target = e.target as HTMLElement;
+    if (target.closest("button, a")) return;
+    const obj = target.closest<HTMLElement>("[data-obj]")?.dataset.obj as RoomObject | undefined;
+    if (obj === "cafe" || obj === "library") {
+      onObject?.(obj);
+      return;
+    }
+    if (obj === "seat" && !seat) {
+      onObject?.("seat");
+      return;
+    }
     const r = e.currentTarget.getBoundingClientRect();
     const x = Math.min(88, Math.max(12, ((e.clientX - r.left) / r.width) * 100));
     // 바닥(아래 45%) 안에서만 걷는다
@@ -48,6 +65,7 @@ export default function RoomScene({ kind, label, children, seated, onStand }: Pr
     <section className={`${styles.room} ${styles[kind]}`} aria-label={label} onClick={onTap}>
       <div className={styles.wall}>{wallItems(kind)}</div>
       <div className={styles.floor}>{floorItems(kind)}</div>
+      {hint ? <p className={styles.hint}>{hint}</p> : null}
       <div className={styles.me} style={{ left: `${shown.x}%`, bottom: `${shown.y}%` }}>
         {children}
         {seat ? <div className={styles[`${seat.seat}Front`]} aria-hidden="true" /> : null}
@@ -74,8 +92,8 @@ function wallItems(kind: RoomKind) {
     case "cafe":
       return (
         <>
-          <div className={styles.bookshelf} />
-          <div className={styles.menuBoard}>CAFE</div>
+          <div className={styles.bookshelf} data-obj="library" />
+          <div className={styles.menuBoard} data-obj="cafe">CAFE</div>
         </>
       );
     case "lodging":
@@ -117,16 +135,16 @@ function floorItems(kind: RoomKind) {
     case "meeting":
       return (
         <>
-          <div className={styles.longTable} />
+          <div className={styles.longTable} data-obj="seat" />
           <div className={styles.plant} />
         </>
       );
     case "cafe":
       return (
         <>
-          <div className={styles.counter} />
+          <div className={styles.counter} data-obj="cafe" />
           <div className={styles.roundTable} />
-          <div className={styles.cafeBench} />
+          <div className={styles.cafeBench} data-obj="seat" />
           <div className={styles.plant} />
         </>
       );
@@ -140,12 +158,12 @@ function floorItems(kind: RoomKind) {
     case "classroom":
       return (
         <>
-          <div className={styles.desks} />
+          <div className={styles.desks} data-obj="seat" />
           <div className={styles.plant} />
         </>
       );
     case "hall":
-      return <div className={styles.seats} />;
+      return <div className={styles.seats} data-obj="seat" />;
     case "comics":
       return (
         <>

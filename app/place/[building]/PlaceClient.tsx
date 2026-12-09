@@ -6,11 +6,11 @@ import Character from "@/components/Character";
 import CafeLibrary, { HeldIcon, type Held } from "@/components/CafeLibrary";
 import CourseCard from "@/components/CourseCard";
 import JoinBox from "@/components/JoinBox";
-import RoomScene, { SEATS } from "@/components/RoomScene";
+import RoomScene from "@/components/RoomScene";
 import ActivitySheet, { ActivityButton } from "@/components/ActivitySheet";
 import { useCourses } from "@/components/useCourses";
 import { useMe, type Me } from "@/components/useNickname";
-import { BUILDING_NAMES, FLOORS, findFloor, type BuildingId, type Floor } from "@/lib/buildings";
+import { BUILDING_NAMES, FLOORS, findFloor, type BuildingId, type Floor, type RoomKind } from "@/lib/buildings";
 import type { PublicCourse } from "@/lib/courses";
 import { getJoinedCourseIds, getNotifyState, getPretaskDone, setPretaskDone, STORAGE_EVENT } from "@/lib/storage";
 import styles from "./place.module.css";
@@ -194,8 +194,8 @@ function HallPlace({ me, building, courses }: { me: Me; building: "hq" | "traini
   const [bubble, setBubble] = useBubble();
   const [held, setHeld] = useState<Held | null>(null);
   const [seated, setSeated] = useState(false);
-  const [activity, setActivity] = useState(false);
-  const closeActivity = useCallback(() => setActivity(false), []);
+  const [sheet, setSheet] = useState<"cafe" | "library" | null>(null);
+  const closeSheet = useCallback(() => setSheet(null), []);
   const floors = FLOORS[building];
   const name = BUILDING_NAMES[building];
 
@@ -242,7 +242,6 @@ function HallPlace({ me, building, courses }: { me: Me; building: "hq" | "traini
   }
 
   const here = inBuilding.filter((c) => c.floor === current.floor);
-  const seat = SEATS[current.kind];
   const { status, retry } = courses;
 
   return (
@@ -265,7 +264,12 @@ function HallPlace({ me, building, courses }: { me: Me; building: "hq" | "traini
         kind={current.kind}
         label={`${name} ${current.floor}층 ${current.name}`}
         seated={seated}
+        hint={HINTS[current.kind]}
         onStand={() => setSeated(false)}
+        onObject={(obj) => {
+          if (obj === "seat") setSeated(true);
+          else setSheet(obj);
+        }}
       >
         <Character
           nickname={me.nickname}
@@ -278,7 +282,6 @@ function HallPlace({ me, building, courses }: { me: Me; building: "hq" | "traini
 
       <section className={styles.panel}>
         <div className={styles.list}>
-
           {status === "loading" && here.length === 0 ? <Loading /> : null}
           {status === "error" ? <LoadError retry={retry} /> : null}
           {status === "ready" && here.length === 0 ? <p className={styles.empty}>이 층에서 열리는 교육이 없어요</p> : null}
@@ -288,52 +291,43 @@ function HallPlace({ me, building, courses }: { me: Me; building: "hq" | "traini
           <button type="button" className="btn btnLight" onClick={() => setBubble("안녕하세요!")}>
             인사하기
           </button>
-          {seat || current.kind === "cafe" ? (
-            <button type="button" className="btn btnLight" onClick={() => setActivity(true)}>
-              활동
-            </button>
-          ) : null}
         </div>
       </section>
 
-      <ActivitySheet open={activity} onClose={closeActivity}>
-        {seat ? (
-          <ActivityButton
-            onClick={() => {
-              setActivity(false);
-              setSeated((s) => !s);
+      <ActivitySheet open={sheet !== null} title={sheet === "library" ? "The Library" : "카페"} onClose={closeSheet}>
+        {sheet ? (
+          <CafeLibrary
+            show={sheet}
+            onPick={(h, message) => {
+              setSheet(null);
+              setHeld(h);
+              setBubble(message);
               scrollToTop("smooth");
             }}
-          >
-            {seated ? "일어나기" : { desk: "책상에 앉기", chair: "의자에 앉기", bench: "벤치에 앉기" }[seat.seat]}
-          </ActivityButton>
+          />
         ) : null}
-        {current.kind === "cafe" ? (
-          <>
-            <CafeLibrary
-              onPick={(h, message) => {
-                setActivity(false);
-                setHeld(h);
-                setBubble(message);
-                scrollToTop("smooth");
-              }}
-            />
-            {held ? (
-              <ActivityButton
-                onClick={() => {
-                  setActivity(false);
-                  setHeld(null);
-                }}
-              >
-                들고 있는 것 내려놓기
-              </ActivityButton>
-            ) : null}
-          </>
+        {held ? (
+          <ActivityButton
+            onClick={() => {
+              setSheet(null);
+              setHeld(null);
+            }}
+          >
+            들고 있는 것 내려놓기
+          </ActivityButton>
         ) : null}
       </ActivitySheet>
     </main>
   );
 }
+
+/** 방 아래 안내: 눌러서 쓰는 가구가 있는 방만 */
+const HINTS: Partial<Record<RoomKind, string>> = {
+  meeting: "반짝이는 책상을 누르면 앉아요",
+  classroom: "반짝이는 책상을 누르면 앉아요",
+  hall: "반짝이는 의자를 누르면 앉아요",
+  cafe: "카운터, 책장, 벤치를 눌러 보세요",
+};
 
 /** 화면 맨 위로. 스크롤은 창이 아니라 휴대폰 폭 틀(.phone) 안에서 일어난다 */
 function scrollToTop(behavior: ScrollBehavior) {
