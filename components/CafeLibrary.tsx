@@ -9,8 +9,7 @@ export type Held = { kind: "cup"; color: string } | { kind: "book"; color: strin
 const MENU = [
   { name: "아메리카노", color: "#6B4A35" },
   { name: "카페라테", color: "#C9A27E" },
-  { name: "유자차", color: "#F2B33D" },
-  { name: "딸기라테", color: "#F08FA8" },
+  { name: "녹차라테", color: "#8DBF5A" },
 ];
 
 const BOOKS = [
