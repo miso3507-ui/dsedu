@@ -1,11 +1,13 @@
 .main {
-  height: 100dvh;
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
   background: var(--bubble);
 }
 
 .topbar {
+  position: sticky;
+  top: 0;
   flex: none;
   display: flex;
   align-items: center;
@@ -28,8 +30,7 @@
 .room {
   position: relative;
   flex: none;
-  height: 42dvh;
-  min-height: 240px;
+  height: 200px;
   margin-top: -16px;
   overflow: hidden;
 }
@@ -144,7 +145,6 @@
 /* 아래쪽 절반: 건물별 내용 패널 */
 .panel {
   flex: 1;
-  min-height: 0;
   display: flex;
   flex-direction: column;
   margin-top: -20px;
@@ -182,9 +182,6 @@
 }
 
 .list {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -202,6 +199,9 @@
 }
 
 .greet {
+  position: sticky;
+  bottom: 0;
+  background: var(--bubble);
   flex: none;
   display: flex;
   padding: 10px 0 calc(14px + env(safe-area-inset-bottom));
@@ -209,4 +209,35 @@
 
 .greet > * {
   flex: 1;
+}
+
+.notifyOn,
+.notifyOff {
+  padding: 2px 12px;
+  border-radius: 999px;
+  font-size: 16px;
+}
+
+.notifyOn {
+  background: #dff2e6;
+  color: #2a7d57;
+}
+
+.notifyOff {
+  background: #f6e3d3;
+  color: #b0642a;
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.check input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--button);
 }

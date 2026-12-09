@@ -7,24 +7,18 @@ const keyFmt = new Intl.DateTimeFormat("en-CA", {
   month: "2-digit",
   day: "2-digit",
 });
-const fullDateFmt = new Intl.DateTimeFormat("ko-KR", {
+const hm24Fmt = new Intl.DateTimeFormat("en-GB", {
   timeZone: TZ,
-  year: "numeric",
-  month: "long",
-  day: "numeric",
-  weekday: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
 });
+const monthDayFmt = new Intl.DateTimeFormat("ko-KR", { timeZone: TZ, month: "long", day: "numeric" });
 const shortDateFmt = new Intl.DateTimeFormat("ko-KR", {
   timeZone: TZ,
   month: "long",
   day: "numeric",
   weekday: "short",
-});
-const timeFmt = new Intl.DateTimeFormat("ko-KR", {
-  timeZone: TZ,
-  hour: "numeric",
-  minute: "2-digit",
-  hour12: true,
 });
 
 /** 한국 시간 기준 날짜 키 "YYYY-MM-DD" */
@@ -37,13 +31,31 @@ export function fromKstDateKey(key: string): Date {
   return new Date(`${key}T00:00:00+09:00`);
 }
 
-/** 2027년 1월 19일 (화) 오후 1:00 ~ 오후 5:00 */
+const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
+
+/** 27. 1. 19(화) */
+function compactDate(d: Date): string {
+  const [y, m, day] = kstDateKey(d).split("-").map(Number);
+  const weekday = WEEKDAYS[new Date(Date.UTC(y, m - 1, day)).getUTCDay()];
+  return `${String(y).slice(2)}. ${m}. ${day}(${weekday})`;
+}
+
+/** 13:00 (24시간) */
+export function compactTime(d: Date): string {
+  return hm24Fmt.format(d).replace(/^24:/, "00:");
+}
+
+/** 27. 1. 19(화) 13:00~17:00 */
 export function formatCourseWhen(startsAt: string, endsAt: string): string {
   const s = new Date(startsAt);
   const e = new Date(endsAt);
-  const sameDay = kstDateKey(s) === kstDateKey(e);
-  if (sameDay) return `${fullDateFmt.format(s)} ${timeFmt.format(s)} ~ ${timeFmt.format(e)}`;
-  return `${fullDateFmt.format(s)} ${timeFmt.format(s)} ~ ${fullDateFmt.format(e)} ${timeFmt.format(e)}`;
+  if (kstDateKey(s) === kstDateKey(e)) return `${compactDate(s)} ${compactTime(s)}~${compactTime(e)}`;
+  return `${compactDate(s)} ${compactTime(s)}~${compactDate(e)} ${compactTime(e)}`;
+}
+
+/** 1월 15일 */
+export function formatMonthDay(date: Date): string {
+  return monthDayFmt.format(date);
 }
 
 /** 1월 19일 (화) */

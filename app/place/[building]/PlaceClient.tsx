@@ -1,14 +1,15 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Character from "@/components/Character";
 import CourseCard from "@/components/CourseCard";
+import JoinBox from "@/components/JoinBox";
 import { useCourses } from "@/components/useCourses";
 import { useRequiredNickname } from "@/components/useNickname";
 import { BUILDING_NAMES, type BuildingId } from "@/lib/buildings";
 import type { PublicCourse } from "@/lib/courses";
-import { getJoinedCourseIds } from "@/lib/storage";
+import { getJoinedCourseIds, getNotifyState, getPretaskDone, setPretaskDone } from "@/lib/storage";
 import styles from "./place.module.css";
 
 type Props = { building: BuildingId };
@@ -54,7 +55,7 @@ export default function PlaceClient({ building }: Props) {
           <div className={styles.plant} />
         </div>
         <div className={styles.me}>
-          <Character nickname={nickname} bubble={bubble} />
+          <Character nickname={nickname} bubble={bubble} size={48} />
         </div>
       </section>
 
@@ -95,12 +96,14 @@ function HomePanel({ state, courses, retry }: PanelProps) {
   const [openId, setOpenId] = useState<string | null>(null);
   const [joinedIds, setJoinedIds] = useState<string[]>([]);
 
+  const reloadJoined = useCallback(() => setJoinedIds(getJoinedCourseIds()), []);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setJoinedIds(getJoinedCourseIds());
-  }, []);
+    reloadJoined();
+  }, [reloadJoined]);
 
   const mine = courses.filter((c) => joinedIds.includes(c.id));
+  const toggle = (id: string) => setOpenId((cur) => (cur === id ? null : id));
 
   return (
     <>
@@ -119,7 +122,10 @@ function HomePanel({ state, courses, retry }: PanelProps) {
           role="tab"
           aria-selected={tab === "mine"}
           className={tab === "mine" ? styles.tabOn : styles.tab}
-          onClick={() => setTab("mine")}
+          onClick={() => {
+            reloadJoined();
+            setTab("mine");
+          }}
         >
           내 교육
         </button>
@@ -128,25 +134,72 @@ function HomePanel({ state, courses, retry }: PanelProps) {
       <div className={styles.list}>
         {state === "loading" && courses.length === 0 ? <Loading /> : null}
         {state === "error" ? <LoadError retry={retry} /> : null}
-        {state === "ready" && tab === "list" && courses.length === 0 ? (
-          <p className={styles.empty}>아직 열린 교육이 없어요</p>
-        ) : null}
-        {state === "ready" && tab === "mine" && mine.length === 0 ? (
-          <p className={styles.empty}>교육 목록에서 들을 교육을 골라 보세요</p>
-        ) : null}
 
-        {state !== "error"
-          ? (tab === "list" ? courses : mine).map((c) => (
+        {state !== "error" && tab === "list" ? (
+          <>
+            {state === "ready" && courses.length === 0 ? <p className={styles.empty}>아직 열린 교육이 없어요</p> : null}
+            {courses.map((c) => (
               <CourseCard
                 key={c.id}
                 course={c}
                 expanded={openId === c.id}
-                onToggle={() => setOpenId((id) => (id === c.id ? null : c.id))}
-                showJoin={tab === "list"}
+                onToggle={() => toggle(c.id)}
+                action={<JoinBox course={c} joined={joinedIds.includes(c.id)} onJoined={reloadJoined} />}
               />
-            ))
-          : null}
+            ))}
+          </>
+        ) : null}
+
+        {state !== "error" && tab === "mine" ? (
+          <>
+            {state === "ready" && mine.length === 0 ? (
+              <p className={styles.empty}>교육 목록에서 들을 교육을 골라 보세요</p>
+            ) : null}
+            {mine.map((c) => (
+              <CourseCard
+                key={c.id}
+                course={c}
+                expanded={openId === c.id}
+                onToggle={() => toggle(c.id)}
+                footer={<MyCourseStatus course={c} />}
+              />
+            ))}
+          </>
+        ) : null}
       </div>
+    </>
+  );
+}
+
+/** 내 교육: 알림 상태 + 사전 과제 완료 체크 */
+function MyCourseStatus({ course }: { course: PublicCourse }) {
+  const [notify, setNotify] = useState<"on" | "off">("off");
+  const [done, setDone] = useState(false);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setNotify(getNotifyState(course.id));
+    setDone(getPretaskDone(course.id));
+  }, [course.id]);
+
+  return (
+    <>
+      <span className={notify === "on" ? styles.notifyOn : styles.notifyOff}>
+        알림 {notify === "on" ? "켜짐" : "꺼짐"}
+      </span>
+      {course.pretask_title ? (
+        <label className={styles.check}>
+          <input
+            type="checkbox"
+            checked={done}
+            onChange={(e) => {
+              setDone(e.target.checked);
+              setPretaskDone(course.id, e.target.checked);
+            }}
+          />
+          사전 과제 완료
+        </label>
+      ) : null}
     </>
   );
 }

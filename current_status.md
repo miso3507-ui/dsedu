@@ -30,13 +30,21 @@
   - `GET /api/courses`: 서버(secret 키)로 끝나지 않은 교육만, code 칸 제외
   - 별명 없이 `/village`, `/place/*`로 오면 `/`로 보낸다
 
+- 2026-12-09 · (3-a) 코드로 참여하고 알림 받기: 코드 쪽 완료 (로컬 확인)
+  - `lib/notify-schedule.ts` (F6 규칙, KST) + `lib/notify-schedule.test.ts` 7개 통과 (`npm test`)
+  - `POST /api/join`(코드 확인, 서버에서만 비교), `POST /api/subscribe`(코드 재확인 후 push_subscriptions upsert), `GET /api/cron/notify`(CRON_SECRET 필요, 오늘 KST 날짜 알림 발송, 끝난 지 7일 지난 교육 주소 삭제, 404/410 주소 삭제, 확인용 `?date=YYYY-MM-DD`), `vercel.json` cron `0 0 * * *`
+  - 참여 흐름(`components/JoinBox.tsx`): [참여하고 알림 받기] → 코드 입력(틀리면 "코드를 다시 확인해 주세요") → 맞으면 참여 완료 저장 → 아이폰+홈 화면 앱 아님이면 안내 그림(`IosGuide`)에서 멈춤 / 알림 미지원 브라우저 안내 / [알림 허용하기] 버튼 → 허용 시 "참여 완료. 1월 15일 오전 9시에 사전 과제 알림을 보내요", 거절 시 "알림이 꺼져 있어요. 휴대폰 설정에서 켤 수 있어요" → [교육 장소 가 보기] (`/village?from=home&go=hq`)
+  - 내 교육: 알림 켜짐/꺼짐, 사전 과제 완료 체크(F9, 기기 저장)
+  - PWA: `app/manifest.ts`, `app/icon.tsx`(192·512)·`app/apple-icon.tsx`(직접 그린 집 아이콘), `public/sw.js`(push·notificationclick), `appleWebApp` 메타
+  - 사용자 의견 반영: 일시를 한 줄 `27. 1. 19(화) 13:00~17:00`, 건물 안 화면 전체 스크롤(방 그림 200px), 위 바 고정
+  - 로컬 확인: 틀린 코드/맞는 코드, 알림 거절 흐름, 내 교육, cron 01-15→사전 과제·01-18→하루 전·01-16→없음, 인증 없으면 401. **실제 알림 도착은 아직 확인 못 함**(앱 안 브라우저는 알림이 막혀 있음)
+
 ## 진행 중
 
-- 없음
+- (3-a) 배포: Vercel 환경 변수에 `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `CRON_SECRET` 넣고 Redeploy (사용자 작업) → 휴대폰에서 실제 참여·알림 도착 확인
 
 ## 다음 할 것
 
-- (3-a) 코드로 참여하고 알림 받기: 코드 확인 API, 알림 허용, push_subscriptions 저장, `lib/notify-schedule.ts` + 테스트, Vercel Cron 09:00 발송, 아이폰 홈 화면 추가 안내, PWA manifest·Service Worker
 - (3-b) 동료 보기와 인사 (Realtime Presence)
 
 ## 미해결 이슈
@@ -46,11 +54,15 @@
 - Supabase 옛 키(anon/service_role JWT)는 2027년 초 폐지 예정이라 새 키(publishable `sb_publishable_…` / secret `sb_secret_…`)를 쓴다. 환경 변수 이름은 그대로 `..._ANON_KEY`, `..._SERVICE_ROLE_KEY`.
 - 앱 안 브라우저 창은 클립보드를 못 쓴다. 비밀 키 복사는 사용자의 기본 브라우저에서 하고, 메모장으로 `.env.local`에 붙인다.
 - `0001_init.sql`에 `grant all ... to service_role`을 추가했다(자동 권한 설정을 꺼도 서버가 쓸 수 있게). 실행한 SQL에 이미 포함됨.
-- (2)단계 임시: [참여하고 알림 받기]는 코드 입력창까지만 열리고, [확인]을 누르면 "참여 기능은 곧 열려요"를 보인다. (3-a)에서 실제 확인으로 바꾼다
 - (2)단계 임시: 마을 위 바는 항상 "지금 나 혼자예요", 인사는 내 화면에만 보인다. (3-b)에서 Presence로 바꾼다
 - 마을 지도 배치(본사 위, 연수원 왼쪽 가운데, My홈 오른쪽 아래, 연못)는 임의로 정했다
 - 개발 서버: `.claude/launch.json`의 `dev` (npm run dev, 3000번)
-- VAPID 키, CRON_SECRET은 (3)단계에서 만든다.
+- VAPID 키·CRON_SECRET은 2026-12-09에 만들어 `.env.local`에 넣었다 (web-push 4.0, 이름 있는 import만 됨)
+- **사용자 요청, PRD와 충돌 (결정 필요):** 건물에 들어가면 층을 골라 구경하기. 연수원 1층 그래픽바이대신·3층 숙소·4층 교육장·5층 강당, 본사 5층 카페 및 라이브러리·3층 회의실·6층 회의실. PRD "Not in v1" 3번이 "건물 안 층별 공간"을 빼 두었다 → PRD를 고칠지 사용자에게 묻기
+- Vercel Hobby 요금제의 Cron은 정해진 시각부터 1시간 안 아무 때나 실행될 수 있다 → 알림이 09:00~09:59 사이에 갈 수 있다
+- 아이폰은 사파리와 홈 화면 앱의 저장 공간이 따로라서, 홈 화면 앱에서 별명·참여를 다시 해야 한다
+- 알림 미지원 브라우저(카카오톡 안 브라우저 등) 안내 문구는 PRD에 없어서 새로 넣었다
+- 내 교육에서 알림이 꺼져 있을 때 다시 켜는 버튼은 없다(코드를 다시 넣어야 해서). 필요하면 사용자에게 묻기
 - npm install 때 eslint 10과 eslint-config-next 플러그인 사이 peer 경고가 나오지만 lint는 정상 동작.
 
 ## 확인 방법
@@ -58,6 +70,7 @@
 ```
 npm run lint
 npm run build
+npm test           # 알림 날짜 규칙
 npm run check:db   # .env.local 값을 넣은 뒤
 npm run dev        # http://localhost:3000
 ```

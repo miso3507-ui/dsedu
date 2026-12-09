@@ -3,7 +3,20 @@ const KEYS = {
   nickname: "dsd.nickname",
   introSeen: "dsd.introSeen",
   joined: "dsd.joinedCourses",
+  notify: "dsd.notify",
+  pretask: "dsd.pretaskDone",
 } as const;
+
+export type NotifyState = "on" | "off";
+
+function readMap<T>(key: string): Record<string, T> {
+  try {
+    const parsed = JSON.parse(read(key) ?? "{}");
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+}
 
 function read(key: string): string | null {
   try {
@@ -40,7 +53,7 @@ export function markIntroSeen() {
   write(KEYS.introSeen, "1");
 }
 
-/** 참여한 교육 id 목록. (3)단계에서 참여할 때 채운다. */
+/** 참여한 교육 id 목록 (코드 확인을 통과한 교육) */
 export function getJoinedCourseIds(): string[] {
   try {
     const parsed = JSON.parse(read(KEYS.joined) ?? "[]");
@@ -48,4 +61,26 @@ export function getJoinedCourseIds(): string[] {
   } catch {
     return [];
   }
+}
+
+export function addJoinedCourse(id: string) {
+  const ids = getJoinedCourseIds();
+  if (!ids.includes(id)) write(KEYS.joined, JSON.stringify([...ids, id]));
+}
+
+export function getNotifyState(id: string): NotifyState {
+  return readMap<NotifyState>(KEYS.notify)[id] === "on" ? "on" : "off";
+}
+
+export function setNotifyState(id: string, state: NotifyState) {
+  write(KEYS.notify, JSON.stringify({ ...readMap<NotifyState>(KEYS.notify), [id]: state }));
+}
+
+/** F9 사전 과제 완료 체크 (기기에만 저장) */
+export function getPretaskDone(id: string): boolean {
+  return readMap<boolean>(KEYS.pretask)[id] === true;
+}
+
+export function setPretaskDone(id: string, done: boolean) {
+  write(KEYS.pretask, JSON.stringify({ ...readMap<boolean>(KEYS.pretask), [id]: done }));
 }
