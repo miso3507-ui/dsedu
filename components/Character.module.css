@@ -1,0 +1,50 @@
+.wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.name {
+  margin-top: 2px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--bubble);
+  font-size: 16px;
+  white-space: nowrap;
+}
+
+.bubble {
+  position: absolute;
+  bottom: 100%;
+  margin-bottom: 4px;
+  padding: 6px 14px;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 3px 0 rgba(74, 63, 53, 0.15);
+  font-family: var(--font-title), sans-serif;
+  font-size: 16px;
+  white-space: nowrap;
+  animation: pop 0.2s ease-out;
+}
+
+.bubble::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  transform: translateX(-50%);
+  border: 7px solid transparent;
+  border-top-color: #fff;
+}
+
+@keyframes pop {
+  from {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}

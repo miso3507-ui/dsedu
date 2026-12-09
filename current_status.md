@@ -23,13 +23,21 @@
 
 - 2026-12-09 · Vercel 환경 변수 3개(Supabase URL, publishable, secret) 사용자가 입력 후 Redeploy. https://dsedu.vercel.app 정상 표시. **(1)단계 완료.** 단, 배포 환경에서 키가 실제로 동작하는지는 (2)단계에서 DB를 처음 읽을 때 확인한다
 
+- 2026-12-09 · **(2) 기본 화면 완료** (로컬 dev에서 휴대폰 375px·PC로 확인)
+  - ① `/` 입장: 별명 1~10자, 빈 값이면 "별명을 넣어 주세요", 저장 후 `/village`. 별명 있으면 바로 `/village`
+  - ② `/village`: Phaser 3.90 마을(`components/village/createGame.ts`, 지도·경로 `lib/village-map.ts` 16×26칸, BFS 길찾기). 땅 누르면 걷기, 건물 누르면 문 앞까지 걸어가 `/place/[id]`. [My홈] 버튼, [인사하기] 말풍선 3초, 첫 입장 안내 3초. `?from=hq` 그 건물 문 앞에서 시작, `?go=hq` 그 건물로 걸어가 들어감(F7용)
+  - ③ `/place/home|hq|training`: 위 방 그림(CSS) + 내 캐릭터, 아래 패널. My홈: [교육 목록][내 교육] 탭, 카드 펼치면 상세. 본사·연수원: 이 건물 교육 카드, [인사하기]. 빈 상태·불러오기 오류+[다시 시도] 문구 PRD대로
+  - `GET /api/courses`: 서버(secret 키)로 끝나지 않은 교육만, code 칸 제외
+  - 별명 없이 `/village`, `/place/*`로 오면 `/`로 보낸다
+
 ## 진행 중
 
 - 없음
 
 ## 다음 할 것
 
-- (2) 기본 화면: ① 입장, ② 마을(Phaser 3), ③ 건물 안(My홈 교육 목록과 상세, 본사·연수원 패널)
+- (3-a) 코드로 참여하고 알림 받기: 코드 확인 API, 알림 허용, push_subscriptions 저장, `lib/notify-schedule.ts` + 테스트, Vercel Cron 09:00 발송, 아이폰 홈 화면 추가 안내, PWA manifest·Service Worker
+- (3-b) 동료 보기와 인사 (Realtime Presence)
 
 ## 미해결 이슈
 
@@ -38,6 +46,10 @@
 - Supabase 옛 키(anon/service_role JWT)는 2027년 초 폐지 예정이라 새 키(publishable `sb_publishable_…` / secret `sb_secret_…`)를 쓴다. 환경 변수 이름은 그대로 `..._ANON_KEY`, `..._SERVICE_ROLE_KEY`.
 - 앱 안 브라우저 창은 클립보드를 못 쓴다. 비밀 키 복사는 사용자의 기본 브라우저에서 하고, 메모장으로 `.env.local`에 붙인다.
 - `0001_init.sql`에 `grant all ... to service_role`을 추가했다(자동 권한 설정을 꺼도 서버가 쓸 수 있게). 실행한 SQL에 이미 포함됨.
+- (2)단계 임시: [참여하고 알림 받기]는 코드 입력창까지만 열리고, [확인]을 누르면 "참여 기능은 곧 열려요"를 보인다. (3-a)에서 실제 확인으로 바꾼다
+- (2)단계 임시: 마을 위 바는 항상 "지금 나 혼자예요", 인사는 내 화면에만 보인다. (3-b)에서 Presence로 바꾼다
+- 마을 지도 배치(본사 위, 연수원 왼쪽 가운데, My홈 오른쪽 아래, 연못)는 임의로 정했다
+- 개발 서버: `.claude/launch.json`의 `dev` (npm run dev, 3000번)
 - VAPID 키, CRON_SECRET은 (3)단계에서 만든다.
 - npm install 때 eslint 10과 eslint-config-next 플러그인 사이 peer 경고가 나오지만 lint는 정상 동작.
 

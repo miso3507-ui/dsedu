@@ -49,6 +49,8 @@ GitHub 저장소의 main 브랜치에 올리면 Vercel이 자동으로 배포해
 | --- | --- | --- |
 | 글꼴 Jua | Google Fonts | SIL Open Font License 1.1 |
 | 글꼴 Gowun Dodum | Google Fonts | SIL Open Font License 1.1 |
+| 마을 지도, 건물, 나무, 캐릭터, 방 그림 | 직접 그림 (Phaser 그리기 코드, SVG, CSS) | 이 저장소 |
+| 게임 엔진 Phaser 3 | npm `phaser` | MIT License |
 
 ## 문서
 
