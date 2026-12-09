@@ -96,6 +96,9 @@ grant select (
 
 revoke all on public.push_subscriptions from anon, authenticated;
 
+-- 프로젝트 설정에서 "Grant API access to new tables automatically"를 꺼도 서버가 쓸 수 있도록 명시한다.
+grant all on public.courses, public.push_subscriptions to service_role;
+
 -- ─────────────────────────────────────────────
 -- 첫 교육 데이터 (code는 넣지 않는다 → 트리거가 270119를 만든다)
 -- ─────────────────────────────────────────────
