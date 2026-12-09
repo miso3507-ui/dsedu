@@ -5,7 +5,7 @@ export const TILE = 32;
 export const COLS = 16;
 export const ROWS = 26;
 
-export type Tile = "grass" | "path" | "flower" | "tree" | "water" | "building";
+export type Tile = "grass" | "path" | "flower" | "tree" | "water" | "building" | "bench";
 export type Point = { x: number; y: number };
 
 export type BuildingSpot = {
@@ -23,6 +23,14 @@ export const BUILDING_SPOTS: BuildingSpot[] = [
   { id: "hq", x: 4, y: 2, w: 8, h: 5, door: { x: 8, y: 7 }, roof: 0x5b8fd6, wall: 0xfdf3df },
   { id: "training", x: 1, y: 11, w: 5, h: 4, door: { x: 3, y: 15 }, roof: 0xd9775b, wall: 0xfff4e0 },
   { id: "home", x: 10, y: 18, w: 5, h: 4, door: { x: 12, y: 22 }, roof: 0x7cbf63, wall: 0xfff9ec },
+];
+
+/** 벤치: 벤치 칸(못 지나감)과 그 앞 앉으러 가는 칸 */
+export type Bench = { at: Point; seat: Point };
+export const BENCHES: Bench[] = [
+  { at: { x: 5, y: 10 }, seat: { x: 5, y: 9 } }, // 본사 앞 길가
+  { at: { x: 13, y: 12 }, seat: { x: 13, y: 11 } }, // 연못 옆
+  { at: { x: 10, y: 16 }, seat: { x: 9, y: 16 } }, // My홈 가는 길
 ];
 
 const TREES: Point[] = [
@@ -72,6 +80,8 @@ function buildGrid(): Tile[][] {
   for (const p of TREES) if (grid[p.y][p.x] === "grass") set(p.x, p.y, "tree");
   for (const p of FLOWERS) if (grid[p.y][p.x] === "grass") set(p.x, p.y, "flower");
 
+  for (const b of BENCHES) set(b.at.x, b.at.y, "bench");
+
   for (const b of BUILDING_SPOTS) {
     for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) set(x, y, "building");
     set(b.door.x, b.door.y, "path");
@@ -89,6 +99,10 @@ export function isWalkable(p: Point): boolean {
 
 export function buildingAt(p: Point): BuildingSpot | null {
   return BUILDING_SPOTS.find((b) => p.x >= b.x && p.x < b.x + b.w && p.y >= b.y && p.y < b.y + b.h) ?? null;
+}
+
+export function benchAt(p: Point): Bench | null {
+  return BENCHES.find((b) => b.at.x === p.x && b.at.y === p.y) ?? null;
 }
 
 export function spotOf(id: BuildingId): BuildingSpot {

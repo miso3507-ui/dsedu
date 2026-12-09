@@ -46,6 +46,8 @@
   - 무작위 캐릭터(`lib/avatar-svg.ts`): 옷 색 8 × 머리 4, 성별 구분 없음, `dsd.avatar`에 저장. 마을(Phaser는 base64 data URI만 읽음)·입장·건물 안 같은 그림
   - 확인: 0119 참여 200, 270119·0120 거절 400, /api/courses에 코드 없음, 층 이동·인사 말풍선
 
+- 2026-12-09 · 놀이 추가 (사용자 요청, PRD 반영): 본사 5층 카페 주문하기·The Library 빌리기 흉내(`components/CafeLibrary`, 손에 컵·책, 저장 안 함), 마을 벤치 3개 앉기(`BENCHES` in `lib/village-map.ts`). 건물 안 스크롤은 `.phone` 틀 안에서 일어나서 `window.scrollTo`가 안 됨 → `main.scrollIntoView`
+
 ## 진행 중
 
 - (3-a) 배포: Vercel 환경 변수에 `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `CRON_SECRET` 넣고 Redeploy (사용자 작업) → 휴대폰에서 실제 참여·알림 도착 확인

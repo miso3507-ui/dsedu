@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Character from "@/components/Character";
+import CafeLibrary, { HeldIcon, type Held } from "@/components/CafeLibrary";
 import CourseCard from "@/components/CourseCard";
 import JoinBox from "@/components/JoinBox";
 import RoomScene from "@/components/RoomScene";
@@ -190,6 +191,7 @@ function MyCourseStatus({ course }: { course: PublicCourse }) {
 function HallPlace({ me, building, courses }: { me: Me; building: "hq" | "training"; courses: CoursesState }) {
   const [floorNo, setFloorNo] = useState<number | null>(null);
   const [bubble, setBubble] = useBubble();
+  const [held, setHeld] = useState<Held | null>(null);
   const floors = FLOORS[building];
   const name = BUILDING_NAMES[building];
 
@@ -202,8 +204,9 @@ function HallPlace({ me, building, courses }: { me: Me; building: "hq" | "traini
 
   const choose = (f: number) => {
     setFloorNo(f);
+    setHeld(null);
     window.history.replaceState(null, "", `/place/${building}?floor=${f}`);
-    window.scrollTo({ top: 0 });
+    scrollToTop("auto");
   };
 
   const inBuilding = useMemo(() => courses.courses.filter((c) => c.building === building), [courses.courses, building]);
@@ -253,11 +256,26 @@ function HallPlace({ me, building, courses }: { me: Me; building: "hq" | "traini
         ))}
       </nav>
       <RoomScene kind={current.kind} label={`${name} ${current.floor}층 ${current.name}`}>
-        <Character nickname={me.nickname} avatar={me.avatar} bubble={bubble} size={48} />
+        <Character
+          nickname={me.nickname}
+          avatar={me.avatar}
+          bubble={bubble}
+          size={48}
+          held={held ? <HeldIcon held={held} /> : null}
+        />
       </RoomScene>
 
       <section className={styles.panel}>
         <div className={styles.list}>
+          {current.kind === "cafe" ? (
+            <CafeLibrary
+              onPick={(h, message) => {
+                setHeld(h);
+                setBubble(message);
+                scrollToTop("smooth");
+              }}
+            />
+          ) : null}
           {status === "loading" && here.length === 0 ? <Loading /> : null}
           {status === "error" ? <LoadError retry={retry} /> : null}
           {status === "ready" && here.length === 0 ? <p className={styles.empty}>이 층에서 열리는 교육이 없어요</p> : null}
@@ -271,4 +289,9 @@ function HallPlace({ me, building, courses }: { me: Me; building: "hq" | "traini
       </section>
     </main>
   );
+}
+
+/** 화면 맨 위로. 스크롤은 창이 아니라 휴대폰 폭 틀(.phone) 안에서 일어난다 */
+function scrollToTop(behavior: ScrollBehavior) {
+  document.querySelector("main")?.scrollIntoView({ block: "start", behavior });
 }

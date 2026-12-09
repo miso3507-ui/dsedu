@@ -1,0 +1,87 @@
+.wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.box {
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  background: #fff;
+  box-shadow: 0 4px 0 rgba(74, 63, 53, 0.12);
+}
+
+.heading {
+  margin-bottom: 8px;
+  font-size: 20px;
+}
+
+.items {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: grid;
+  grid-template-columns: 28px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+
+.name {
+  font-size: 17px;
+}
+
+.note {
+  text-align: center;
+  font-size: 16px;
+  color: #7a6a5b;
+}
+
+/* 컵: 흰 컵 + 음료 색 + 손잡이 */
+.cup {
+  position: relative;
+  display: inline-block;
+  width: 20px;
+  height: 22px;
+  border-radius: 3px 3px 8px 8px;
+  background: #fff;
+  border: 2px solid #4a3f35;
+  overflow: visible;
+}
+
+.cup::after {
+  content: "";
+  position: absolute;
+  right: -8px;
+  top: 4px;
+  width: 6px;
+  height: 9px;
+  border: 2px solid #4a3f35;
+  border-left: none;
+  border-radius: 0 6px 6px 0;
+}
+
+.drink {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  top: 4px;
+  bottom: 2px;
+  border-radius: 2px 2px 6px 6px;
+}
+
+/* 책: 표지 색 + 흰 종이 */
+.book {
+  display: inline-block;
+  width: 18px;
+  height: 24px;
+  border-radius: 2px 5px 5px 2px;
+  border: 2px solid #4a3f35;
+  box-shadow: inset 4px 0 0 rgba(0, 0, 0, 0.15), inset -3px 0 0 #fff;
+}

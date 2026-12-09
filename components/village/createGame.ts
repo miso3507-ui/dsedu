@@ -4,16 +4,19 @@ import { BUILDING_NAMES } from "@/lib/buildings";
 import { avatarDataUri } from "@/lib/avatar-svg";
 import type { Avatar } from "@/lib/storage";
 import {
+  BENCHES,
   BUILDING_SPOTS,
   COLS,
   GRID,
   ROWS,
   TILE,
+  benchAt,
   buildingAt,
   findPath,
   isWalkable,
   nearestWalkable,
   spotOf,
+  type Bench,
   type Point,
 } from "@/lib/village-map";
 
@@ -56,6 +59,8 @@ class VillageScene extends Phaser.Scene {
   private bubble: Phaser.GameObjects.Container | null = null;
   private marker!: Phaser.GameObjects.Graphics;
   private pendingTarget: BuildingId | null = null;
+  private pendingSit: Bench | null = null;
+  private sitting = false;
   ready = false;
   queue: (() => void)[] = [];
 
@@ -73,6 +78,7 @@ class VillageScene extends Phaser.Scene {
     this.drawGround();
     this.drawBuildings();
     this.drawTrees();
+    this.drawBenches();
 
     this.marker = this.add.graphics().setDepth(1);
 
@@ -164,6 +170,46 @@ class VillageScene extends Phaser.Scene {
     }
   }
 
+  /** 벤치: 등받이는 캐릭터 뒤, 앉는 판 앞면은 캐릭터 앞에 그려서 앉은 것처럼 보이게 한다 */
+  private drawBenches() {
+    for (const b of BENCHES) {
+      const { x: cx, y: cy } = center(b.at);
+      const back = this.add.graphics().setDepth(cy - 20);
+      back.fillStyle(0x000000, 0.12);
+      back.fillEllipse(cx, cy + 12, 30, 7);
+      back.fillStyle(0x8a6244, 1);
+      back.fillRoundedRect(cx - 13, cy - 2, 4, 14, 2);
+      back.fillRoundedRect(cx + 9, cy - 2, 4, 14, 2);
+      back.fillStyle(0xc98f5a, 1);
+      back.fillRoundedRect(cx - 15, cy - 12, 30, 6, 3);
+      back.fillRoundedRect(cx - 15, cy - 4, 30, 6, 3);
+      const front = this.add.graphics().setDepth(cy + 1);
+      front.fillStyle(0xb07a48, 1);
+      front.fillRoundedRect(cx - 16, cy + 2, 32, 7, 3);
+      front.fillStyle(0x8a6244, 1);
+      front.fillRoundedRect(cx - 13, cy + 8, 4, 6, 2);
+      front.fillRoundedRect(cx + 9, cy + 8, 4, 6, 2);
+    }
+  }
+
+  private sitOn(b: Bench) {
+    const c = center(b.at);
+    this.sitting = true;
+    this.player.setPosition(c.x, c.y + 4);
+    this.player.setDepth(c.y);
+    const sprite = this.player.list[0] as Phaser.GameObjects.Image;
+    sprite.setFlipX(false);
+    this.tweens.add({ targets: sprite, y: { from: -6, to: 0 }, duration: 160, ease: "Quad.Out" });
+  }
+
+  private standUp() {
+    if (!this.sitting) return;
+    this.sitting = false;
+    const c = center(this.tile);
+    this.player.setPosition(c.x, c.y);
+    this.player.setDepth(c.y);
+  }
+
   private drawBuildings() {
     for (const b of BUILDING_SPOTS) {
       const x = b.x * TILE;
@@ -221,6 +267,15 @@ class VillageScene extends Phaser.Scene {
 
   private handleTap(wx: number, wy: number) {
     const tile = { x: Math.floor(wx / TILE), y: Math.floor(wy / TILE) };
+    this.standUp();
+    this.pendingSit = null;
+    const bench = benchAt(tile);
+    if (bench) {
+      this.pendingTarget = null;
+      this.pendingSit = bench;
+      this.walkTo(bench.seat);
+      return;
+    }
     const building = buildingAt(tile);
     if (building) {
       this.walkToBuilding(building.id);
@@ -233,6 +288,8 @@ class VillageScene extends Phaser.Scene {
   }
 
   walkToBuilding(id: BuildingId) {
+    this.standUp();
+    this.pendingSit = null;
     const door = spotOf(id).door;
     this.pendingTarget = id;
     if (door.x === this.tile.x && door.y === this.tile.y) {
@@ -301,6 +358,9 @@ class VillageScene extends Phaser.Scene {
     this.marker.clear();
     const id = this.pendingTarget;
     this.pendingTarget = null;
+    const bench = this.pendingSit;
+    this.pendingSit = null;
+    if (bench) this.sitOn(bench);
     if (id) this.opts.onEnter(id);
   }
 
