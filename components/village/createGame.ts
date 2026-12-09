@@ -32,6 +32,8 @@ export type VillageController = {
   destroy: () => void;
   walkToBuilding: (id: BuildingId) => void;
   greet: (text: string) => void;
+  /** 가장 가까운 벤치로 걸어가 앉는다 */
+  sitNearestBench: () => void;
 };
 
 const STEP_MS = 150;
@@ -190,6 +192,19 @@ class VillageScene extends Phaser.Scene {
       front.fillRoundedRect(cx - 13, cy + 8, 4, 6, 2);
       front.fillRoundedRect(cx + 9, cy + 8, 4, 6, 2);
     }
+  }
+
+  sitNearestBench() {
+    this.standUp();
+    this.pendingTarget = null;
+    let best: { bench: Bench; steps: number } | null = null;
+    for (const b of BENCHES) {
+      const path = findPath(this.tile, b.seat);
+      if (path && (!best || path.length < best.steps)) best = { bench: b, steps: path.length };
+    }
+    if (!best) return;
+    this.pendingSit = best.bench;
+    this.walkTo(best.bench.seat);
   }
 
   private sitOn(b: Bench) {
@@ -411,5 +426,6 @@ export function createVillageGame(parent: HTMLElement, opts: VillageOptions): Vi
     destroy: () => game.destroy(true),
     walkToBuilding: (id) => whenReady(() => scene.walkToBuilding(id)),
     greet: (text) => whenReady(() => scene.greet(text)),
+    sitNearestBench: () => whenReady(() => scene.sitNearestBench()),
   };
 }

@@ -1,18 +1,59 @@
-import type { ReactNode } from "react";
+"use client";
+
+import { useState, type MouseEvent, type ReactNode } from "react";
 import type { RoomKind } from "@/lib/buildings";
 import styles from "./RoomScene.module.css";
 
 // 건물 안 방 그림. 층마다 가구만 다르다. (CSS로 직접 그림)
-export default function RoomScene({ kind, label, children }: { kind: RoomKind; label: string; children?: ReactNode }) {
+// 바닥을 누르면 캐릭터가 그 자리로 걸어간다.
+
+export type Seat = "desk" | "chair";
+
+/** 방마다 앉는 자리 (left %, bottom %) */
+export const SEATS: Partial<Record<RoomKind, { seat: Seat; x: number; y: number }>> = {
+  meeting: { seat: "desk", x: 50, y: 24 },
+  classroom: { seat: "desk", x: 32, y: 24 },
+  hall: { seat: "chair", x: 50, y: 12 },
+};
+
+type Pos = { x: number; y: number };
+
+type Props = {
+  kind: RoomKind;
+  label: string;
+  children?: ReactNode;
+  /** 앉아 있으면 그 방의 자리로 옮기고 책상·의자 앞판을 캐릭터 앞에 그린다 */
+  seated?: boolean;
+  /** 앉아 있을 때 바닥을 누르면 일어난다 */
+  onStand?: () => void;
+};
+
+export default function RoomScene({ kind, label, children, seated, onStand }: Props) {
+  const [pos, setPos] = useState<Pos>({ x: 50, y: 10 });
+  const seat = seated ? SEATS[kind] : undefined;
+  const shown = seat ?? pos;
+
+  function onTap(e: MouseEvent<HTMLElement>) {
+    if ((e.target as HTMLElement).closest("button, a")) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    const x = Math.min(88, Math.max(12, ((e.clientX - r.left) / r.width) * 100));
+    // 바닥(아래 45%) 안에서만 걷는다
+    const y = Math.min(38, Math.max(4, ((r.bottom - e.clientY) / r.height) * 100 - 8));
+    if (seat) onStand?.();
+    setPos({ x, y });
+  }
+
   return (
-    <section className={`${styles.room} ${styles[kind]}`} aria-label={label}>
+    <section className={`${styles.room} ${styles[kind]}`} aria-label={label} onClick={onTap}>
       <div className={styles.wall}>{wallItems(kind)}</div>
       <div className={styles.floor}>{floorItems(kind)}</div>
-      <div className={styles.me}>{children}</div>
+      <div className={styles.me} style={{ left: `${shown.x}%`, bottom: `${shown.y}%` }}>
+        {children}
+        {seat ? <div className={seat.seat === "desk" ? styles.deskFront : styles.chairFront} aria-hidden="true" /> : null}
+      </div>
     </section>
   );
 }
-
 function wallItems(kind: RoomKind) {
   switch (kind) {
     case "home":

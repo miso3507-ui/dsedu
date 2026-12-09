@@ -47,6 +47,7 @@
   - 확인: 0119 참여 200, 270119·0120 거절 400, /api/courses에 코드 없음, 층 이동·인사 말풍선
 
 - 2026-12-09 · 놀이 추가 (사용자 요청, PRD 반영): 본사 5층 카페 주문하기·The Library 빌리기 흉내(`components/CafeLibrary`, 손에 컵·책, 저장 안 함), 마을 벤치 3개 앉기(`BENCHES` in `lib/village-map.ts`). 건물 안 스크롤은 `.phone` 틀 안에서 일어나서 `window.scrollTo`가 안 됨 → `main.scrollIntoView`
+- 2026-12-09 · [활동] 버튼(`components/ActivitySheet`): 마을 벤치에 앉기(가장 가까운 벤치), 회의실·교육장 책상에 앉기, 강당 의자에 앉기, 5층 카페·책 빌리기·내려놓기. 건물 안 방에서도 바닥을 누르면 걸어감(`RoomScene` 위치 %, CSS transition)
 
 ## 진행 중
 
