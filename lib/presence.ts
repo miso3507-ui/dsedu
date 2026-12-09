@@ -48,6 +48,33 @@ function validState(v: unknown): v is PeerState {
 }
 
 /**
+ * 같은 이름 채널을 닫는 중이면 다 닫힐 때까지 기다렸다가 연다.
+ * supabase-js는 같은 이름 채널이 남아 있으면 새로 만들지 않고 그걸 돌려주는데,
+ * 화면을 옮길 때(마을 → 건물 → 마을) 닫히는 중인 채널을 돌려받으면 조용히 끊겨 남에게 안 보인다.
+ */
+const closing = new Map<string, Promise<unknown>>();
+
+async function openChannel(name: string, opts: Parameters<ReturnType<typeof getBrowserSupabase>["channel"]>[1]) {
+  const sb = getBrowserSupabase();
+  const topic = `realtime:${name}`;
+  await closing.get(topic);
+  for (const c of sb.getChannels()) {
+    if (c.topic === topic) await sb.removeChannel(c);
+  }
+  return sb.channel(name, opts);
+}
+
+function closeChannel(ch: RealtimeChannel) {
+  const done = getBrowserSupabase()
+    .removeChannel(ch)
+    .catch(() => undefined);
+  closing.set(ch.topic, done);
+  void done.then(() => {
+    if (closing.get(ch.topic) === done) closing.delete(ch.topic);
+  });
+}
+
+/**
  * space가 null이면 아무 데도 들어가지 않는다 (My홈 등).
  * update로 내 위치를 알리고, say로 말풍선을 보낸다. 받은 말풍선은 bubbles[id]에 4초 동안 있다.
  */
@@ -77,20 +104,28 @@ export function useSpace(
     if (!space || !ready) return;
     if (!idRef.current) idRef.current = sessionId();
     const myId = idRef.current;
-    let channel: RealtimeChannel;
-    try {
-      channel = getBrowserSupabase().channel(`dsd:${space}`, {
-        config: { presence: { key: myId }, broadcast: { self: false } },
-      });
-    } catch (err) {
-      console.error("[presence]", err);
-      return;
-    }
-    channelRef.current = channel;
+    let cancelled = false;
+    let channel: RealtimeChannel | null = null;
 
-    channel
-      .on("presence", { event: "sync" }, () => {
-        const state = channel.presenceState<PeerState>();
+    (async () => {
+      let ch: RealtimeChannel;
+      try {
+        ch = await openChannel(`dsd:${space}`, {
+          config: { presence: { key: myId }, broadcast: { self: false } },
+        });
+      } catch (err) {
+        console.error("[presence]", err);
+        return;
+      }
+      if (cancelled) {
+        closeChannel(ch);
+        return;
+      }
+      channel = ch;
+      channelRef.current = ch;
+
+      ch.on("presence", { event: "sync" }, () => {
+        const state = ch.presenceState<PeerState>();
         const list: Peer[] = [];
         for (const [id, metas] of Object.entries(state)) {
           if (id === myId) continue;
@@ -109,31 +144,33 @@ export function useSpace(
         }
         setPeers(list);
       })
-      .on("broadcast", { event: "say" }, ({ payload }) => {
-        const id = typeof payload?.id === "string" ? payload.id : "";
-        const text = clean(payload?.text, CHAT_MAX);
-        if (!id || !text) return;
-        onSayRef.current?.(id, text);
-        setBubbles((b) => ({ ...b, [id]: text }));
-        setTimeout(() => {
-          setBubbles((b) => {
-            if (b[id] !== text) return b;
-            const next = { ...b };
-            delete next[id];
-            return next;
-          });
-        }, BUBBLE_MS);
-      })
-      .subscribe((status) => {
-        if (status === "SUBSCRIBED") {
-          setOnline(true);
-          if (stateRef.current) channel.track(stateRef.current);
-        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
-          setOnline(false);
-        }
-      });
+        .on("broadcast", { event: "say" }, ({ payload }) => {
+          const id = typeof payload?.id === "string" ? payload.id : "";
+          const text = clean(payload?.text, CHAT_MAX);
+          if (!id || !text) return;
+          onSayRef.current?.(id, text);
+          setBubbles((b) => ({ ...b, [id]: text }));
+          setTimeout(() => {
+            setBubbles((b) => {
+              if (b[id] !== text) return b;
+              const next = { ...b };
+              delete next[id];
+              return next;
+            });
+          }, BUBBLE_MS);
+        })
+        .subscribe((status) => {
+          if (status === "SUBSCRIBED") {
+            setOnline(true);
+            if (stateRef.current) void ch.track(stateRef.current);
+          } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+            setOnline(false);
+          }
+        });
+    })();
 
     return () => {
+      cancelled = true;
       if (timerRef.current) clearTimeout(timerRef.current);
       timerRef.current = null;
       channelRef.current = null;
@@ -141,7 +178,7 @@ export function useSpace(
       setPeers([]);
       setBubbles({});
       stateRef.current = null;
-      getBrowserSupabase().removeChannel(channel);
+      if (channel) closeChannel(channel);
     };
   }, [space, ready]);
 
@@ -184,48 +221,58 @@ export function useWatch(spaces: string[], onSay?: (s: HeardSay) => void) {
 
   useEffect(() => {
     const list = key.split(",").filter(Boolean);
-    let sb: ReturnType<typeof getBrowserSupabase>;
-    try {
-      sb = getBrowserSupabase();
-    } catch (err) {
-      console.error("[watch]", err);
-      return;
-    }
+    let cancelled = false;
     let seq = 0;
-    const channels = list.map((space) => {
-      const peersOf = new Map<string, Peer>();
-      const ch = sb.channel(`dsd:${space}`, { config: { presence: { key: `watch-${space}` } } });
-      ch.on("presence", { event: "sync" }, () => {
-        peersOf.clear();
-        for (const [id, metas] of Object.entries(ch.presenceState<PeerState>())) {
-          const last = metas[metas.length - 1];
-          if (!validState(last)) continue;
-          peersOf.set(id, {
-            id,
-            nickname: clean(last.nickname, 10) || "이웃",
-            avatar: last.avatar,
-            x: last.x,
-            y: last.y,
-            pose: last.pose,
-            held: last.held ?? null,
-          });
+    const channels: RealtimeChannel[] = [];
+
+    for (const space of list) {
+      void (async () => {
+        let ch: RealtimeChannel;
+        try {
+          ch = await openChannel(`dsd:${space}`, { config: { presence: { key: `watch-${space}` } } });
+        } catch (err) {
+          console.error("[watch]", err);
+          return;
         }
-        setPeersBySpace((cur) => ({ ...cur, [space]: [...peersOf.values()] }));
-      })
-        .on("broadcast", { event: "say" }, ({ payload }) => {
-          const id = typeof payload?.id === "string" ? payload.id : "";
-          const text = clean(payload?.text, CHAT_MAX);
-          if (!id || !text) return;
-          seq += 1;
-          onSayRef.current?.({ key: Date.now() * 100 + (seq % 100), space, id, nickname: peersOf.get(id)?.nickname ?? "이웃", text });
+        if (cancelled) {
+          closeChannel(ch);
+          return;
+        }
+        channels.push(ch);
+        const peersOf = new Map<string, Peer>();
+        ch.on("presence", { event: "sync" }, () => {
+          peersOf.clear();
+          for (const [id, metas] of Object.entries(ch.presenceState<PeerState>())) {
+            const last = metas[metas.length - 1];
+            if (!validState(last)) continue;
+            peersOf.set(id, {
+              id,
+              nickname: clean(last.nickname, 10) || "이웃",
+              avatar: last.avatar,
+              x: last.x,
+              y: last.y,
+              pose: last.pose,
+              held: last.held ?? null,
+            });
+          }
+          setPeersBySpace((cur) => ({ ...cur, [space]: [...peersOf.values()] }));
         })
-        .subscribe((status) => {
-          if (status === "SUBSCRIBED") setOnline(true);
-        });
-      return ch;
-    });
+          .on("broadcast", { event: "say" }, ({ payload }) => {
+            const id = typeof payload?.id === "string" ? payload.id : "";
+            const text = clean(payload?.text, CHAT_MAX);
+            if (!id || !text) return;
+            seq += 1;
+            onSayRef.current?.({ key: Date.now() * 100 + (seq % 100), space, id, nickname: peersOf.get(id)?.nickname ?? "이웃", text });
+          })
+          .subscribe((status) => {
+            if (status === "SUBSCRIBED") setOnline(true);
+          });
+      })();
+    }
+
     return () => {
-      for (const ch of channels) sb.removeChannel(ch);
+      cancelled = true;
+      for (const ch of channels) closeChannel(ch);
       setPeersBySpace({});
       setOnline(false);
     };
