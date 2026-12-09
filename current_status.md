@@ -21,14 +21,15 @@
 
 - 2026-12-09 · Supabase 연결: 프로젝트 `dsedu` (ref `vlczmawdmcvbhmkitpbp`, Southeast Asia/Singapore, Free, GitHub 로그인). SQL Editor에서 `0001_init.sql` 실행 성공. `.env.local`에 URL·publishable 키(사용자 아닌 Claude가 입력)·secret 키(사용자가 직접 입력). `npm run check:db` 6개 항목 모두 통과 (코드 270119 자동 생성, anon이 code·push_subscriptions 못 읽음)
 
+- 2026-12-09 · Vercel 환경 변수 3개(Supabase URL, publishable, secret) 사용자가 입력 후 Redeploy. https://dsedu.vercel.app 정상 표시. **(1)단계 완료.** 단, 배포 환경에서 키가 실제로 동작하는지는 (2)단계에서 DB를 처음 읽을 때 확인한다
+
 ## 진행 중
 
-- (1) 프로젝트 뼈대 + DB 연결: 마지막 하나 남음
-  - Vercel 프로젝트 설정 > Environment Variables에 `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` 넣기 (사용자 작업)
+- 없음
 
 ## 다음 할 것
 
-- (1) 남은 일(위) 마친 뒤 (2) 기본 화면: ① 입장, ② 마을(Phaser 3), ③ 건물 안
+- (2) 기본 화면: ① 입장, ② 마을(Phaser 3), ③ 건물 안(My홈 교육 목록과 상세, 본사·연수원 패널)
 
 ## 미해결 이슈
 
