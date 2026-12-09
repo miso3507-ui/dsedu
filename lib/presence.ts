@@ -166,3 +166,70 @@ export function useSpace(
 
   return { peers, bubbles, online, update, say };
 }
+
+export type HeardSay = { key: number; space: string; id: string; nickname: string; text: string };
+
+/**
+ * 전광판(/board)용: 여러 공간을 보기만 한다. 나는 track하지 않아서 아무에게도 보이지 않는다.
+ * peersBySpace[공간] = 그 공간 사람들, onSay로 들은 말풍선을 알려 준다.
+ */
+export function useWatch(spaces: string[], onSay?: (s: HeardSay) => void) {
+  const [peersBySpace, setPeersBySpace] = useState<Record<string, Peer[]>>({});
+  const [online, setOnline] = useState(false);
+  const onSayRef = useRef(onSay);
+  useEffect(() => {
+    onSayRef.current = onSay;
+  }, [onSay]);
+  const key = spaces.join(",");
+
+  useEffect(() => {
+    const list = key.split(",").filter(Boolean);
+    let sb: ReturnType<typeof getBrowserSupabase>;
+    try {
+      sb = getBrowserSupabase();
+    } catch (err) {
+      console.error("[watch]", err);
+      return;
+    }
+    let seq = 0;
+    const channels = list.map((space) => {
+      const peersOf = new Map<string, Peer>();
+      const ch = sb.channel(`dsd:${space}`, { config: { presence: { key: `watch-${space}` } } });
+      ch.on("presence", { event: "sync" }, () => {
+        peersOf.clear();
+        for (const [id, metas] of Object.entries(ch.presenceState<PeerState>())) {
+          const last = metas[metas.length - 1];
+          if (!validState(last)) continue;
+          peersOf.set(id, {
+            id,
+            nickname: clean(last.nickname, 10) || "이웃",
+            avatar: last.avatar,
+            x: last.x,
+            y: last.y,
+            pose: last.pose,
+            held: last.held ?? null,
+          });
+        }
+        setPeersBySpace((cur) => ({ ...cur, [space]: [...peersOf.values()] }));
+      })
+        .on("broadcast", { event: "say" }, ({ payload }) => {
+          const id = typeof payload?.id === "string" ? payload.id : "";
+          const text = clean(payload?.text, CHAT_MAX);
+          if (!id || !text) return;
+          seq += 1;
+          onSayRef.current?.({ key: Date.now() * 100 + (seq % 100), space, id, nickname: peersOf.get(id)?.nickname ?? "이웃", text });
+        })
+        .subscribe((status) => {
+          if (status === "SUBSCRIBED") setOnline(true);
+        });
+      return ch;
+    });
+    return () => {
+      for (const ch of channels) sb.removeChannel(ch);
+      setPeersBySpace({});
+      setOnline(false);
+    };
+  }, [key]);
+
+  return { peersBySpace, online };
+}

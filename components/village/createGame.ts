@@ -28,6 +28,8 @@ export type VillageOptions = {
   onEnter: (id: BuildingId) => void;
   /** 내 위치·자세가 바뀔 때 (동료에게 알리기) */
   onState?: (s: { x: number; y: number; pose: "stand" | "sit" | "swim" }) => void;
+  /** 전광판: 내 캐릭터 없이 마을 전체를 한 화면에 보여 주고, 눌러도 아무 일도 없다 */
+  viewer?: boolean;
 };
 
 /** 마을에 보이는 다른 사람 */
@@ -106,6 +108,14 @@ class VillageScene extends Phaser.Scene {
     this.player = this.makeCharacter("me", this.opts.nickname, pos.x, pos.y);
 
     const cam = this.cameras.main;
+    if (this.opts.viewer) {
+      this.player.setVisible(false);
+      this.fitWholeMap();
+      this.scale.on("resize", () => this.fitWholeMap());
+      this.ready = true;
+      for (const fn of this.queue.splice(0)) fn();
+      return;
+    }
     cam.setBounds(0, 0, COLS * TILE, ROWS * TILE);
     cam.startFollow(this.player, true, 0.15, 0.15);
     cam.centerOn(pos.x, pos.y);
@@ -127,6 +137,14 @@ class VillageScene extends Phaser.Scene {
     nameBg.fillStyle(COLORS.bubble, 0.95);
     nameBg.fillRoundedRect(-name.width / 2 - 8, 13, name.width + 16, name.height + 2, 10);
     return this.add.container(x, y, [sprite, nameBg, name]).setDepth(y);
+  }
+
+  /** 전광판: 마을 전체가 화면에 꼭 맞게 */
+  private fitWholeMap() {
+    const cam = this.cameras.main;
+    const zoom = Math.min(this.scale.width / (COLS * TILE), this.scale.height / (ROWS * TILE));
+    cam.setZoom(zoom);
+    cam.centerOn((COLS * TILE) / 2, (ROWS * TILE) / 2);
   }
 
   /** 내 위치·자세를 알린다 */

@@ -1,0 +1,241 @@
+/* 전광판은 휴대폰 폭 틀(.phone)을 벗어나 화면 전체를 쓴다 */
+.board {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 24px 32px 32px;
+  background: #bfe6f5;
+  color: var(--text);
+  overflow: auto;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 16px 28px;
+  border-radius: 28px;
+  background: #fff9ec;
+  box-shadow: 0 4px 0 rgba(74, 63, 53, 0.12);
+}
+
+.logo {
+  margin: 0;
+  font-size: 40px;
+}
+
+.total {
+  flex: 1;
+  margin: 0;
+  font-size: 26px;
+}
+
+.total strong {
+  font-family: var(--font-title), sans-serif;
+  font-weight: 400;
+  font-size: 36px;
+  color: #3ba776;
+}
+
+.clock {
+  font-family: var(--font-title), sans-serif;
+  font-size: 32px;
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(360px, 520px);
+  gap: 20px;
+}
+
+.mapCard {
+  position: relative;
+  min-height: 420px;
+  border-radius: 28px;
+  overflow: hidden;
+  background: #9bd17a;
+  box-shadow: 0 4px 0 rgba(74, 63, 53, 0.12);
+}
+
+.mapTitle {
+  position: absolute;
+  left: 20px;
+  top: 16px;
+  z-index: 2;
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: #fff9ec;
+  font-family: var(--font-title), sans-serif;
+  font-size: 22px;
+}
+
+.mapTitle span {
+  color: #3ba776;
+}
+
+.map {
+  position: absolute;
+  inset: 0;
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  font-size: 20px;
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+  overflow: auto;
+}
+
+.card {
+  padding: 18px 22px;
+  border-radius: 24px;
+  background: #fff9ec;
+  box-shadow: 0 4px 0 rgba(74, 63, 53, 0.12);
+}
+
+.cardTitle {
+  margin: 0 0 10px;
+  font-size: 24px;
+}
+
+.floors,
+.feed {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.floor {
+  display: grid;
+  grid-template-columns: 54px auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 4px 12px;
+  border-radius: 16px;
+  background: #fff;
+}
+
+.floorNo {
+  padding: 2px 0;
+  border-radius: 12px;
+  background: #bfe6f5;
+  text-align: center;
+  font-family: var(--font-title), sans-serif;
+  font-size: 18px;
+}
+
+.floorName {
+  font-size: 17px;
+  white-space: nowrap;
+}
+
+.faces {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.face {
+  width: 34px;
+  height: 44px;
+  margin-left: -6px;
+  overflow: hidden;
+  display: flex;
+  justify-content: center;
+}
+
+/* 작은 얼굴에서는 이름표를 숨긴다 */
+.face > div > :last-child {
+  display: none;
+}
+
+.more {
+  margin-left: 4px;
+  font-size: 16px;
+}
+
+.count,
+.countOn {
+  min-width: 48px;
+  text-align: right;
+  font-family: var(--font-title), sans-serif;
+  font-size: 20px;
+  color: #a79c8f;
+}
+
+.countOn {
+  color: #3ba776;
+}
+
+.feed li {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 14px;
+  border-radius: 16px;
+  background: #fff;
+}
+
+.who {
+  font-size: 16px;
+  color: #8a7e72;
+}
+
+.said {
+  font-size: 20px;
+}
+
+.empty {
+  margin: 0;
+  font-size: 17px;
+  color: #8a7e72;
+}
+
+@media (max-width: 900px) {
+  .board {
+    padding: 16px;
+  }
+  .header {
+    flex-wrap: wrap;
+  }
+  .body {
+    grid-template-columns: 1fr;
+  }
+  .mapCard {
+    min-height: 70vh;
+  }
+}
+
+.join {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.qr {
+  flex: none;
+  width: 150px;
+  height: 150px;
+  border-radius: 14px;
+  background: #fff;
+}
