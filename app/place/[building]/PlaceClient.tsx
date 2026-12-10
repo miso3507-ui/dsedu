@@ -420,23 +420,6 @@ function HallPlace({
       </RoomScene>
 
       <section className={styles.panel}>
-        {current.kind === "meeting" || current.kind === "classroom" || current.kind === "hall" ? (
-          <div className={styles.reactions} role="group" aria-label="리액션 보내기">
-            {REACTIONS.map((e) => (
-              <button
-                key={e}
-                type="button"
-                className={styles.reaction}
-                aria-label={`${e} 보내기`}
-                onClick={() => {
-                  if (react(e)) pop(e);
-                }}
-              >
-                {e}
-              </button>
-            ))}
-          </div>
-        ) : null}
         {HINTS[current.kind] ? <p className={styles.hint}>✨ {HINTS[current.kind]}</p> : null}
         <div className={styles.list}>
           {status === "loading" && here.length === 0 ? <Loading /> : null}
@@ -449,9 +432,31 @@ function HallPlace({
             {peers.length > 0 ? `이 층에 지금 ${peers.length + 1}명이 있어요` : "이 층에는 지금 나 혼자예요"}
           </p>
           <ChatBar onSend={talk} />
-          <button type="button" className="btn btnLight" onClick={() => talk("안녕하세요!")}>
-            인사하기
-          </button>
+          {current.kind === "meeting" || current.kind === "classroom" || current.kind === "hall" ? (
+            // 회의실·교육장·강당: 작은 인사하기 옆에 리액션 버튼
+            <div className={styles.reactions} role="group" aria-label="리액션 보내기">
+              <button type="button" className={`btn btnLight btnSmall ${styles.greetSmall}`} onClick={() => talk("안녕하세요!")}>
+                인사하기
+              </button>
+              {REACTIONS.map((e) => (
+                <button
+                  key={e}
+                  type="button"
+                  className={styles.reaction}
+                  aria-label={`${e} 보내기`}
+                  onClick={() => {
+                    if (react(e)) pop(e);
+                  }}
+                >
+                  {e}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <button type="button" className="btn btnLight" onClick={() => talk("안녕하세요!")}>
+              인사하기
+            </button>
+          )}
         </div>
       </section>
 

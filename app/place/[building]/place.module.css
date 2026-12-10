@@ -268,14 +268,20 @@
 /* 회의실·교육장·강당 리액션 버튼 */
 .reactions {
   display: flex;
-  justify-content: center;
-  gap: 10px;
-  margin-bottom: 12px;
+  align-items: center;
+  gap: 6px;
+}
+
+.greetSmall {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
 }
 
 .reaction {
-  width: 56px;
-  height: 48px;
+  flex: none;
+  width: 48px;
+  height: 46px;
   border: 3px solid #efe3c8;
   border-radius: 999px;
   background: #fff;
