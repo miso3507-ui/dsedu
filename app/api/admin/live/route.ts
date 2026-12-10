@@ -1,7 +1,16 @@
 import { connection, NextResponse } from "next/server";
 import { isAdmin } from "@/lib/admin";
-import { ANSWER_MAX, cleanText, GAME_MAX, OX_MAX, TIMER_LABEL_MAX, TIMER_MAX_MIN, type LiveQuestion } from "@/lib/live";
-import { boardHide, boardShow, publishLive, readGameRow, readLive, STATE_COLUMNS, writeLive } from "@/lib/live-server";
+import {
+  ANSWER_MAX,
+  cleanText,
+  GAME_MAX,
+  OX_AUTO_CHOICES,
+  OX_MAX,
+  TIMER_LABEL_MAX,
+  TIMER_MAX_MIN,
+  type LiveQuestion,
+} from "@/lib/live";
+import { boardHide, boardShow, publishLive, readGameRow, readLive, revealOx, writeLive } from "@/lib/live-server";
 import { getServerSupabase } from "@/lib/supabase/server";
 
 const DB_HINT = "강의 도우미 표를 못 읽었어요. DB에 0007 표를 넣었는지 확인해 주세요";
@@ -47,6 +56,7 @@ type Body = {
   id?: unknown;
   text?: unknown;
   total?: unknown;
+  seconds?: unknown;
 };
 
 const GAME_HINT = "게임 표가 없어요. DB에 0009를 넣었는지 확인해 주세요";
@@ -77,40 +87,33 @@ export async function POST(req: Request) {
       case "ox_start": {
         const q = cleanText(b.question, OX_MAX);
         if (!q) return bad(`문제를 ${OX_MAX}자 안으로 적어 주세요`);
+        // 정답과 초를 같이 보내면 그 초 뒤에 저절로 공개된다 (정답은 공개 전에는 화면에 안 나간다)
+        const secs = Number(b.seconds);
+        const auto = typeof b.answer === "boolean" && (OX_AUTO_CHOICES as readonly number[]).includes(secs) && secs > 0;
         await writeLive({
           ox_round: crypto.randomUUID(),
           ox_question: q,
           ox_status: "open",
-          ox_answer: null,
+          ox_answer: auto ? (b.answer as boolean) : null,
           ox_started_at: new Date().toISOString(),
         });
+        const at = auto ? new Date(Date.now() + secs * 1000).toISOString() : null;
+        const { error } = await getServerSupabase().from("live_state").update({ ox_reveal_at: at }).eq("id", 1);
+        if (error && auto) {
+          console.error("[api/admin/live ox_start auto]", error);
+          return NextResponse.json(
+            { error: "문제는 냈지만 자동 공개 칸이 없어요. DB에 0010을 넣었는지 확인하고, 정답은 직접 공개해 주세요" },
+            { status: 500 },
+          );
+        }
         break;
       }
       case "ox_reveal": {
         if (typeof b.answer !== "boolean") return bad("정답을 골라 주세요");
         const view = await readLive();
         if (!view.ox) return bad("지금 낸 문제가 없어요");
-        // ox_started_at을 공개 시각으로 바꿔서 3분 뒤 저절로 내려가게 한다
-        await writeLive({ ox_status: "revealed", ox_answer: b.answer, ox_started_at: new Date().toISOString() });
-        // 게임 중이면 이 문제를 게임에 넣고, 정한 수를 다 냈으면 결과 발표
-        const g = await readGameRow();
-        if (g?.ox_game && g.ox_game_status === "playing") {
-          const sb = getServerSupabase();
-          const { data: st } = await sb.from("live_state").select(STATE_COLUMNS).eq("id", 1).maybeSingle();
-          const { error } = await sb.from("ox_rounds").upsert({
-            round: view.ox.round,
-            game: g.ox_game,
-            question: st?.ox_question ?? view.ox.question,
-            answer: b.answer,
-            revealed_at: new Date().toISOString(),
-          });
-          if (error) throw error;
-          const { count } = await sb
-            .from("ox_rounds")
-            .select("round", { count: "exact", head: true })
-            .eq("game", g.ox_game);
-          if (g.ox_game_total && (count ?? 0) >= g.ox_game_total) await writeLive({ ox_game_status: "done" });
-        }
+        if (view.ox.status !== "open") break; // 이미 공개됨 (자동 공개와 겹침)
+        await revealOx(view.ox.round, b.answer);
         break;
       }
       case "game_start": {

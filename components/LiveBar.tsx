@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { CatGame } from "@/lib/cat";
-import { gameWinners, QUESTION_MAX, timeLeft, timerVisible, type LiveView } from "@/lib/live";
+import { gameWinners, QUESTION_MAX, timeLeft, timerVisible, type LiveView, revealLeft } from "@/lib/live";
 import { getOxPick, setOxPick, STORAGE_EVENT } from "@/lib/storage";
 import styles from "./LiveBar.module.css";
 
@@ -136,6 +136,8 @@ export default function LiveBar({ view, cat, top = 64, nickname, vote, ask, onPi
             : `내 답 ${pick ? "O" : "X"}`,
       alert: ox.status === "open" && pick === null,
     });
+    const secs = ox.status === "open" ? revealLeft(ox.revealAt, now) : null;
+    if (secs !== null) chips[chips.length - 1].label += ` ⏱${secs}`;
   }
   if (keys.q)
     chips.push({
@@ -183,6 +185,9 @@ export default function LiveBar({ view, cat, top = 64, nickname, vote, ask, onPi
             <p className={styles.question}>
               <span className={styles.tag}>OX 퀴즈</span> {ox.question}
             </p>
+            {ox.status === "open" && revealLeft(ox.revealAt, now) !== null ? (
+              <p className={styles.small}>⏱ {revealLeft(ox.revealAt, now)}초 뒤에 정답을 공개해요</p>
+            ) : null}
             {ox.status === "open" ? (
               <>
                 {onPick ? <p className={styles.small}>공터 오른쪽은 O, 왼쪽은 X예요. 걸어가 서면 답이 돼요</p> : null}

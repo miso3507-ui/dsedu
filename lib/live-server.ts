@@ -47,6 +47,47 @@ export async function readGameRow(): Promise<GameRow | null> {
   return data as GameRow;
 }
 
+/** 정답 자동 공개 시각 (0010 전이면 null) */
+async function readRevealAt(): Promise<string | null> {
+  const { data, error } = await getServerSupabase().from("live_state").select("ox_reveal_at").eq("id", 1).maybeSingle();
+  if (error || !data) return null;
+  return (data as { ox_reveal_at: string | null }).ox_reveal_at;
+}
+
+/**
+ * 정답 공개. 고르는 중인 그 문제일 때만 바꿔서 두 번 공개되지 않는다 (자동 공개와 버튼이 겹쳐도 한 번).
+ * 게임 중이면 이 문제를 게임에 넣고, 정한 수를 다 냈으면 결과 발표. 공개했으면 true
+ */
+export async function revealOx(round: string, answer: boolean): Promise<boolean> {
+  const sb = getServerSupabase();
+  const now = new Date().toISOString();
+  // ox_started_at을 공개 시각으로 바꿔서 3분 뒤 저절로 내려가게 한다
+  const { data: done, error } = await sb
+    .from("live_state")
+    .update({ ox_status: "revealed", ox_answer: answer, ox_started_at: now, updated_at: now })
+    .eq("id", 1)
+    .eq("ox_round", round)
+    .eq("ox_status", "open")
+    .select("ox_question");
+  if (error) throw error;
+  if (!done?.length) return false;
+  await sb.from("live_state").update({ ox_reveal_at: null }).eq("id", 1); // 0010 전이면 그냥 실패
+  const g = await readGameRow();
+  if (g?.ox_game && g.ox_game_status === "playing") {
+    const { error: e2 } = await sb.from("ox_rounds").upsert({
+      round,
+      game: g.ox_game,
+      question: (done[0] as { ox_question: string | null }).ox_question ?? "",
+      answer,
+      revealed_at: now,
+    });
+    if (e2) throw e2;
+    const { count } = await sb.from("ox_rounds").select("round", { count: "exact", head: true }).eq("game", g.ox_game);
+    if (g.ox_game_total && (count ?? 0) >= g.ox_game_total) await writeLive({ ox_game_status: "done" });
+  }
+  return true;
+}
+
 /** 게임 점수: 정답 공개한 문제마다 마지막으로 고른 답이 맞으면 1점 */
 export async function readGame(g: GameRow, openRound: string | null): Promise<OxGame | null> {
   if (!g.ox_game || !g.ox_game_status) return null;
@@ -129,15 +170,25 @@ export async function readLive(): Promise<LiveView> {
   // 문제는 2시간까지, 정답 공개 뒤에는 3분까지 (게임 중이면 다음 문제를 낼 때까지)
   const oxAge = row.ox_started_at ? Date.now() - new Date(row.ox_started_at).getTime() : Infinity;
   const gamePlaying = gameRow?.ox_game_status === "playing";
-  const fresh =
-    oxAge < OX_MAX_MS && (row.ox_status !== "revealed" || gamePlaying || oxAge < OX_REVEAL_SHOW_MS);
+  const fresh = oxAge < OX_MAX_MS && (row.ox_status !== "revealed" || gamePlaying || oxAge < OX_REVEAL_SHOW_MS);
   if (row.ox_round && row.ox_question && row.ox_status && fresh) {
+    // 자동 공개 시각이 지났으면 지금 공개하고 다시 읽는다 (누가 먼저 읽든 한 번만 공개된다)
+    const revealAt = row.ox_status === "open" ? await readRevealAt() : null;
+    if (revealAt && row.ox_answer !== null && Date.now() >= new Date(revealAt).getTime()) {
+      if (await revealOx(row.ox_round, row.ox_answer)) {
+        const next = await readLive();
+        await broadcastLive(next);
+        return next;
+      }
+    }
     const [o, x] = await Promise.all([countPick(row.ox_round, true), countPick(row.ox_round, false)]);
     view.ox = {
       round: row.ox_round,
       question: row.ox_question,
       status: row.ox_status,
+      // 정답은 공개한 뒤에만 내려보낸다 (자동 공개용으로 미리 넣어 둔 정답이 새지 않게)
       answer: row.ox_status === "revealed" ? row.ox_answer : null,
+      revealAt: row.ox_status === "open" ? revealAt : null,
       o,
       x,
     };
@@ -173,7 +224,11 @@ async function readBoard(legacy: number | null): Promise<LiveView["board"]> {
   let multi = await list();
   if (!multi.error && legacy) {
     // 0009 전에 한 개만 띄우던 질문을 새 목록으로 옮긴다 (한 번만)
-    await sb.from("live_questions").update({ on_board_at: new Date().toISOString() }).eq("id", legacy).is("on_board_at", null);
+    await sb
+      .from("live_questions")
+      .update({ on_board_at: new Date().toISOString() })
+      .eq("id", legacy)
+      .is("on_board_at", null);
     await writeLive({ q_shown: null });
     multi = await list();
   }

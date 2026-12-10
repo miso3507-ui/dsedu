@@ -13,6 +13,13 @@ export const OX_MAX = 60;
 export const OX_MAX_MS = 2 * 60 * 60_000;
 /** 정답을 공개한 OX 문제는 이만큼 뒤에 저절로 내려간다 (게임 중에는 다음 문제까지 남는다) */
 export const OX_REVEAL_SHOW_MS = 3 * 60_000;
+/** 정답 자동 공개까지 고를 수 있는 초 (0은 끄기) */
+export const OX_AUTO_CHOICES = [0, 20, 30, 60] as const;
+/** 자동 공개까지 남은 초 (없으면 null) */
+export function revealLeft(revealAt: string | null | undefined, now: number): number | null {
+  if (!revealAt || now <= 0) return null;
+  return Math.max(0, Math.ceil((new Date(revealAt).getTime() - now) / 1000));
+}
 export const QUESTION_MAX = 100;
 /** 맞힌 사람 별명을 이만큼까지 보여 준다 */
 export const WINNERS_MAX = 40;
@@ -32,6 +39,8 @@ export type LiveView = {
     answer: boolean | null;
     o: number;
     x: number;
+    /** 정답 자동 공개 시각 (고르는 중일 때만) */
+    revealAt?: string | null;
     /** 정답 공개 뒤: 맞힌 사람 별명 (먼저 고른 순, 최대 WINNERS_MAX명) */
     winners?: string[];
   } | null;

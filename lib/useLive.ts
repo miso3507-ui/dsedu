@@ -38,6 +38,15 @@ export function useLive() {
     };
   }, [load]);
 
+  // 정답 자동 공개 시각이 되면 다시 읽는다 (서버가 그때 공개하고 모두에게 방송한다)
+  const revealAt = view.ox?.status === "open" ? view.ox.revealAt : null;
+  useEffect(() => {
+    if (!revealAt) return;
+    const wait = Math.max(0, new Date(revealAt).getTime() - Date.now()) + 300 + Math.random() * 700;
+    const t = setTimeout(load, Math.min(wait, 2 * 60_000));
+    return () => clearTimeout(t);
+  }, [revealAt, load]);
+
   /** OX 고르기. 성공하면 true */
   const vote = useCallback(async (round: string, pick: boolean, nickname: string | null) => {
     try {

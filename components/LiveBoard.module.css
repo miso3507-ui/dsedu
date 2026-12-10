@@ -38,6 +38,11 @@
   opacity: 0.8;
 }
 
+.secs {
+  color: #e2603f;
+  font-size: 22px;
+}
+
 .big {
   margin: 0;
   font-family: var(--font-title), sans-serif;

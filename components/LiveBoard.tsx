@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { gameWinners, timeLeft, timerVisible, type LiveView } from "@/lib/live";
+import { gameWinners, timeLeft, timerVisible, type LiveView, revealLeft } from "@/lib/live";
 import styles from "./LiveBoard.module.css";
 
 /** 전광판 아래쪽 큰 판: 쉬는 시간 카운트다운 · OX 퀴즈 · 띄운 질문 */
@@ -33,7 +33,12 @@ export default function LiveBoard({ view }: { view: LiveView }) {
 
       {ox ? (
         <section className={`${styles.card} ${styles.wide}`} key={ox.round}>
-          <p className={styles.label}>OX 퀴즈</p>
+          <p className={styles.label}>
+            OX 퀴즈
+            {ox.status === "open" && revealLeft(ox.revealAt, now) !== null ? (
+              <b className={styles.secs}> ⏱ {revealLeft(ox.revealAt, now)}초</b>
+            ) : null}
+          </p>
           <p className={styles.question}>{ox.question}</p>
           <div className={styles.bars}>
             {[true, false].map((pick) => {
