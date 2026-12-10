@@ -774,3 +774,25 @@
   animation: none;
   outline: none;
 }
+
+/* 숨은 고양이 */
+.cat {
+  position: absolute;
+  transform: translateX(-50%);
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  z-index: 3;
+  animation: catBreath 1.4s ease-in-out infinite;
+}
+
+.cat img {
+  display: block;
+}
+
+@keyframes catBreath {
+  50% {
+    transform: translateX(-50%) scale(1.06, 0.94);
+  }
+}

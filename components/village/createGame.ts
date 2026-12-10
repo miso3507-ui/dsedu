@@ -2,6 +2,7 @@ import * as Phaser from "phaser";
 import type { BuildingId } from "@/lib/buildings";
 import { BUILDING_NAMES } from "@/lib/buildings";
 import { avatarDataUri } from "@/lib/avatar-svg";
+import { CAT_DATA_URI } from "@/lib/cat";
 import type { Avatar } from "@/lib/storage";
 import {
   BENCHES,
@@ -36,6 +37,8 @@ export type VillageOptions = {
   onState?: (s: { x: number; y: number; pose: "stand" | "sit" | "swim" }) => void;
   /** 내 머리 위 말풍선을 같은 마을 사람들에게도 보낼 때 (공놀이 골인 등) */
   onShout?: (text: string) => void;
+  /** 숨은 고양이에게 닿았을 때 */
+  onCat?: () => void;
   /** 전광판: 내 캐릭터 없이 마을 전체를 한 화면에 보여 주고, 눌러도 아무 일도 없다 */
   viewer?: boolean;
 };
@@ -58,6 +61,8 @@ export type VillageController = {
   setPeers: (peers: VillagePeer[]) => void;
   /** 다른 사람 머리 위에 말풍선 */
   sayPeer: (id: string, text: string) => void;
+  /** 숨은 고양이 (픽셀 자리). null이면 치운다 */
+  setCat: (cat: { x: number; y: number } | null) => void;
   /** 오늘 교육 현수막 (빈 배열이면 걷는다) */
   setEvents: (events: VillageEvent[]) => void;
   /** 전광판 돋보기: 1.25배씩 크게(>1)·작게(<1) */
@@ -147,6 +152,7 @@ class VillageScene extends Phaser.Scene {
 
   preload() {
     this.load.svg("me", avatarDataUri(this.opts.avatar), { width: 80, height: 92 });
+    this.load.svg("cat", CAT_DATA_URI, { width: 44, height: 38 });
   }
 
   create() {
@@ -930,6 +936,37 @@ class VillageScene extends Phaser.Scene {
     }
   }
 
+  private catObj: Phaser.GameObjects.Image | null = null;
+  private pendingCat = false;
+
+  setCat(cat: { x: number; y: number } | null) {
+    if (this.catObj && cat && this.catObj.getData("x") === cat.x && this.catObj.getData("y") === cat.y) return;
+    this.catObj?.destroy();
+    this.catObj = null;
+    if (!cat) return;
+    const img = this.add.image(cat.x, cat.y - 4, "cat").setDepth(cat.y + 6);
+    img.setData("x", cat.x).setData("y", cat.y);
+    img.setRotation(this.upright());
+    // 살금살금 숨 쉬는 것처럼 커졌다 작아졌다
+    this.tweens.add({ targets: img, scaleX: 1.06, scaleY: 0.94, duration: 700, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
+    this.catObj = img;
+  }
+
+  private walkToCat() {
+    if (!this.catObj) return;
+    const tile = { x: Math.floor(this.catObj.getData("x") / TILE), y: Math.floor(this.catObj.getData("y") / TILE) };
+    this.standUp();
+    this.pendingSit = null;
+    this.pendingBall = null;
+    this.pendingTarget = null;
+    this.pendingCat = true;
+    if (tile.x === this.tile.x && tile.y === this.tile.y) {
+      this.arrive();
+      return;
+    }
+    this.walkTo(tile);
+  }
+
   private todayList: VillageEvent[] = [];
   private eventObjs: Phaser.GameObjects.GameObject[] = [];
   private bannerHits: { id: BuildingId; floor: number | null; x0: number; x1: number; y0: number; y1: number }[] = [];
@@ -1043,6 +1080,7 @@ class VillageScene extends Phaser.Scene {
     this.drawBuildings();
     this.drawEvents();
     for (const p of this.peers.values()) p.c.setRotation(this.upright());
+    this.catObj?.setRotation(this.upright());
     // 세로로 돌아오면 다시 사람들을 따라간다
     if (on) this.fitWholeMap();
     else this.followCrowd();
@@ -1059,6 +1097,12 @@ class VillageScene extends Phaser.Scene {
     const tile = { x: Math.floor(wx / TILE), y: Math.floor(wy / TILE) };
     this.pendingBall = null;
     this.pendingKick = null;
+    // 숨은 고양이: 걸어가서 닿으면 찾기
+    this.pendingCat = false;
+    if (this.catObj && Phaser.Math.Distance.Between(wx, wy, this.catObj.x, this.catObj.y) < 30) {
+      this.walkToCat();
+      return;
+    }
     // 오늘 교육 현수막: 그 건물로 걸어가 교육 층으로 들어간다
     const banner = this.bannerHits.find((h) => wx >= h.x0 && wx <= h.x1 && wy >= h.y0 && wy <= h.y1);
     if (banner) {
@@ -1217,6 +1261,10 @@ class VillageScene extends Phaser.Scene {
     else if (ball === "basket") this.pickBasket();
     const floor = this.pendingFloor;
     this.pendingFloor = null;
+    if (this.pendingCat) {
+      this.pendingCat = false;
+      if (this.catObj) this.opts.onCat?.();
+    }
     if (id) this.opts.onEnter(id, floor);
   }
 
@@ -1372,6 +1420,7 @@ export function createVillageGame(parent: HTMLElement, opts: VillageOptions): Vi
     setPeers: (peers) => whenReady(() => scene.setPeers(peers)),
     sayPeer: (id, text) => whenReady(() => scene.sayPeer(id, text)),
     setEvents: (events) => whenReady(() => scene.setEvents(events)),
+    setCat: (cat) => whenReady(() => scene.setCat(cat)),
     zoomBy: (f) => whenReady(() => scene.zoomBy(f)),
     resetView: () => whenReady(() => scene.fitWholeMap()),
     followCrowd: () => whenReady(() => scene.followCrowd()),

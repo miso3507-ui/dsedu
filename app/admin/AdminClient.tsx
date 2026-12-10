@@ -6,6 +6,7 @@ import type { CourseInput } from "@/lib/course-input";
 import { formatCourseWhen, kstDateKey, TZ } from "@/lib/date";
 import { BOARD_ROOMS, NOTE_MAX, type RoomNotes } from "@/lib/room-notes";
 import { NOTICE_MAX } from "@/lib/course-notices";
+import { CAT_PLACES, HINT_MAX, catPlaceLabel, type CatGame } from "@/lib/cat";
 import { isIos, isStandalone, pushSupported, requestPushSubscription } from "@/lib/push-client";
 import styles from "./admin.module.css";
 
@@ -164,6 +165,7 @@ export default function AdminClient() {
               )}
             </article>
           ))}
+          <CatHunt onLoggedOut={() => setView({ name: "login" })} />
           <TestPush onLoggedOut={() => setView({ name: "login" })} />
           <BoardNotes onLoggedOut={() => setView({ name: "login" })} />
         </section>
@@ -266,6 +268,126 @@ function NoticeBox({ courseId, title, onLoggedOut }: { courseId: string; title: 
         닫기
       </button>
     </div>
+  );
+}
+
+/** 숨은 고양이 찾기: 숨길 곳·힌트를 골라 시작하고, 찾은 사람을 본다 */
+function CatHunt({ onLoggedOut }: { onLoggedOut: () => void }) {
+  const [game, setGame] = useState<CatGame | null>(null);
+  const [place, setPlace] = useState("any");
+  const [hint, setHint] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const res = await fetch("/api/admin/cat", { cache: "no-store" });
+      if (res.status === 401) return onLoggedOut();
+      const json = (await res.json()) as { game?: CatGame | null; error?: string };
+      if (!res.ok) throw new Error(json.error);
+      setGame(json.game ?? null);
+    } catch (err) {
+      setMsg(err instanceof Error && err.message ? err.message : "불러오지 못했어요");
+    }
+  }, [onLoggedOut]);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    load();
+    const t = setInterval(load, 10_000);
+    return () => clearInterval(t);
+  }, [load]);
+
+  async function act(body: object, confirmText: string) {
+    if (!window.confirm(confirmText)) return;
+    setBusy(true);
+    setMsg(null);
+    try {
+      const res = await fetch("/api/admin/cat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (res.status === 401) return onLoggedOut();
+      const json = (await res.json().catch(() => ({}))) as { game?: CatGame | null; error?: string };
+      if (!res.ok) throw new Error(json.error ?? "server");
+      setGame(json.game ?? null);
+      setHint("");
+    } catch (err) {
+      setMsg(err instanceof Error && err.message !== "server" ? err.message : "하지 못했어요. 잠시 뒤 다시 눌러 주세요");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const playing = game?.status === "playing";
+  return (
+    <article className={`bubble ${styles.card}`}>
+      <h2 className={styles.cardTitle}>🐱 숨은 고양이 찾기</h2>
+      {playing ? (
+        <>
+          <p className={styles.meta}>
+            지금 놀이 중이에요 · 숨은 곳: <b>{catPlaceLabel(game.place)}</b>
+            {game.hint ? ` · 힌트: ${game.hint}` : ""}
+          </p>
+          <button
+            type="button"
+            className="btn btnLight btnSmall"
+            disabled={busy}
+            onClick={() => act({ action: "stop" }, "고양이 찾기를 끝낼까요? 고양이가 사라져요")}
+          >
+            끝내기
+          </button>
+        </>
+      ) : (
+        <>
+          {game?.status === "found" ? (
+            <p className={styles.meta}>
+              지난 판: <b>{game.winner}</b>님이 {catPlaceLabel(game.place)}에서 찾았어요 🎉
+            </p>
+          ) : null}
+          <p className={styles.meta}>시작하면 마을·건물 안에 있는 모두의 화면 위에 알림 띠가 떠요. 처음 찾은 사람의 별명이 모두에게 보여요.</p>
+          <div className={styles.noteRow}>
+            <label className={styles.noteLabel} htmlFor="cat-place">
+              숨길 곳
+            </label>
+            <select id="cat-place" className={styles.input} value={place} onChange={(e) => setPlace(e.target.value)}>
+              <option value="any">아무 데나 (무작위)</option>
+              {CAT_PLACES.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
+            <label className={styles.noteLabel} htmlFor="cat-hint">
+              힌트 (선택)
+            </label>
+            <input
+              id="cat-hint"
+              className={styles.input}
+              value={hint}
+              maxLength={HINT_MAX}
+              placeholder="연수원 어딘가에 있어요"
+              onChange={(e) => setHint(e.target.value)}
+            />
+          </div>
+          <button
+            type="button"
+            className="btn btnSmall"
+            disabled={busy}
+            onClick={() =>
+              act(
+                { action: "start", place, hint },
+                `고양이를 ${place === "any" ? "아무 데나" : catPlaceLabel(place)}에 숨기고 시작할까요?`,
+              )
+            }
+          >
+            {busy ? "숨기는 중…" : "시작"}
+          </button>
+        </>
+      )}
+      {msg ? <p className={styles.meta}>{msg}</p> : null}
+    </article>
   );
 }
 

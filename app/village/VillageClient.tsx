@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import ChatBar from "@/components/ChatBar";
 import { useCourses } from "@/components/useCourses";
 import { todayEvents } from "@/lib/village-events";
+import CatBanner from "@/components/CatBanner";
+import { useCatGame } from "@/lib/useCatGame";
 import { useMe } from "@/components/useNickname";
 import { isBuildingId, type BuildingId } from "@/lib/buildings";
 import { getLastPlace, hasSeenIntro, markIntroSeen } from "@/lib/storage";
@@ -38,6 +40,17 @@ export default function VillageClient() {
     gameRef.current?.setPeers(peers);
   }, [peers, status]);
 
+  // 숨은 고양이 찾기: 마을에 숨었으면 지도에 그리고, 닿으면 찾기
+  const cat = useCatGame();
+  const catRef = useRef({ cat, nickname: me?.nickname ?? "" });
+  useEffect(() => {
+    catRef.current = { cat, nickname: me?.nickname ?? "" };
+  }, [cat, me]);
+  const hidden = cat.game?.status === "playing" && cat.game.place === "village" ? cat.game : null;
+  useEffect(() => {
+    if (status === "ready") gameRef.current?.setCat(hidden ? { x: hidden.x, y: hidden.y } : null);
+  }, [hidden, status]);
+
   // 오늘 교육이 있는 건물에 현수막
   const { courses } = useCourses();
   useEffect(() => {
@@ -70,6 +83,15 @@ export default function VillageClient() {
           start: spotOf(startId).door,
           onState: (s) => updateRef.current({ x: s.x, y: s.y, pose: s.pose, held: null }),
           onShout: (text) => sayRef.current(text),
+          onCat: async () => {
+            const { cat: c, nickname } = catRef.current;
+            if (!c.game || c.game.status !== "playing" || !nickname) return;
+            const won = await c.claim(c.game.round, nickname);
+            if (won) {
+              gameRef.current?.greet("고양이를 찾았어요! 🎉");
+              sayRef.current("고양이를 찾았어요! 🎉");
+            } else gameRef.current?.greet("아쉬워요, 한발 늦었어요");
+          },
           // [교육 장소로 이동하기]로 왔으면 그 교육 층으로 바로 들어간다.
           onEnter: (id, toFloor) =>
             router.push(
@@ -123,6 +145,7 @@ export default function VillageClient() {
         <span className={styles.place}>마을</span>
         <span className={styles.count}>{peers.length > 0 ? `지금 ${peers.length + 1}명이 있어요` : "지금 나 혼자예요"}</span>
       </header>
+      <CatBanner game={cat.game} me={me.nickname} />
 
       <div className={styles.stage} onPointerDown={() => setGoing(null)}>
         <div ref={hostRef} className={styles.canvas} />

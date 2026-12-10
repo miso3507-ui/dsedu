@@ -7,6 +7,8 @@ import { HeldIcon } from "@/components/CafeLibrary";
 import RoomScene from "@/components/RoomScene";
 import { useCourses } from "@/components/useCourses";
 import { todayEvents } from "@/lib/village-events";
+import CatBanner from "@/components/CatBanner";
+import { useCatGame } from "@/lib/useCatGame";
 import { BUILDING_NAMES, FLOORS } from "@/lib/buildings";
 import { formatCourseWhen, kstDateKey } from "@/lib/date";
 import { useWatch, type HeardSay } from "@/lib/presence";
@@ -119,6 +121,13 @@ export default function BoardClient() {
     gameRef.current?.setPeers(village);
   }, [village, mapStatus]);
 
+  // 고양이 찾기: 전광판에서는 숨은 자리까지 다 보인다 (보기만)
+  const { game: catGame } = useCatGame();
+  const playing = catGame?.status === "playing" ? catGame : null;
+  useEffect(() => {
+    if (mapStatus === "ready") gameRef.current?.setCat(playing?.place === "village" ? { x: playing.x, y: playing.y } : null);
+  }, [playing, mapStatus]);
+
   // 오늘 교육이 있는 건물에 현수막
   useEffect(() => {
     if (mapStatus === "ready") gameRef.current?.setEvents(todayEvents(courses.courses));
@@ -131,6 +140,7 @@ export default function BoardClient() {
 
   return (
     <div className={styles.board}>
+      <CatBanner game={catGame} />
       <header className={styles.header}>
         <h1 className={styles.logo}>대신동</h1>
         <p className={styles.total}>
@@ -189,6 +199,7 @@ export default function BoardClient() {
                     label={`${BUILDING_NAMES[b]} ${f.floor}층 ${f.name}`}
                     viewer
                     note={notes[space]}
+                    cat={playing?.place === space ? { x: playing.x, y: playing.y } : null}
                     others={people.map((p) => ({
                       id: p.id,
                       x: p.x,

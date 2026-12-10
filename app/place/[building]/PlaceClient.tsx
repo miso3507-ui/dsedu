@@ -17,6 +17,8 @@ import { BUILDING_NAMES, FLOORS, findFloor, type BuildingId, type Floor, type Ro
 import type { PublicCourse } from "@/lib/courses";
 import { useSpace } from "@/lib/presence";
 import { useRoomNotes } from "@/lib/useRoomNotes";
+import CatBanner from "@/components/CatBanner";
+import { useCatGame } from "@/lib/useCatGame";
 import { isIos, isStandalone, pushSupported, requestPushSubscription } from "@/lib/push-client";
 import {
   getJoinedCode,
@@ -40,9 +42,20 @@ export default function PlaceClient({ building }: Props) {
     setLastPlace(building);
   }, [building]);
 
+  const cat = useCatGame();
+
   if (!me) return <main className={styles.main} />;
-  if (building === "home") return <HomePlace me={me} courses={courses} />;
-  return <HallPlace me={me} building={building} courses={courses} />;
+  return (
+    <>
+      {/* 건물 안은 층 고르기 줄 아래에 띄운다 */}
+      <CatBanner game={cat.game} me={me.nickname} top={building === "home" ? 64 : 150} />
+      {building === "home" ? (
+        <HomePlace me={me} courses={courses} />
+      ) : (
+        <HallPlace me={me} building={building} courses={courses} cat={cat} />
+      )}
+    </>
+  );
 }
 
 type CoursesState = ReturnType<typeof useCourses>;
@@ -260,7 +273,17 @@ function MyCourseStatus({ course }: { course: PublicCourse }) {
 
 /* ───────── 본사 · 연수원: 층 고르기 ───────── */
 
-function HallPlace({ me, building, courses }: { me: Me; building: "hq" | "training"; courses: CoursesState }) {
+function HallPlace({
+  me,
+  building,
+  courses,
+  cat,
+}: {
+  me: Me;
+  building: "hq" | "training";
+  courses: CoursesState;
+  cat: ReturnType<typeof useCatGame>;
+}) {
   const [floorNo, setFloorNo] = useState<number | null>(null);
   const [bubble, setBubble] = useBubble();
   const [held, setHeld] = useState<Held | null>(null);
@@ -356,6 +379,17 @@ function HallPlace({ me, building, courses }: { me: Me; building: "hq" | "traini
         onSay={setBubble}
         onPose={onPose}
         music={song !== null}
+        cat={
+          cat.game?.status === "playing" && cat.game.place === `${building}-${current.floor}`
+            ? { x: cat.game.x, y: cat.game.y }
+            : null
+        }
+        onCat={async () => {
+          if (!cat.game || cat.game.status !== "playing") return;
+          const won = await cat.claim(cat.game.round, me.nickname);
+          setBubble(won ? "고양이를 찾았어요! 🎉" : "아쉬워요, 한발 늦었어요");
+          if (won) say("고양이를 찾았어요! 🎉");
+        }}
         others={peers.map((p) => ({
           id: p.id,
           x: p.x,

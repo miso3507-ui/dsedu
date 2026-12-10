@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import type { RoomKind } from "@/lib/buildings";
+import { CAT_DATA_URI } from "@/lib/cat";
 import { getPlantWater, setPlantWater } from "@/lib/storage";
 import styles from "./RoomScene.module.css";
 
@@ -53,9 +54,12 @@ type Props = {
   viewer?: boolean;
   /** 칠판 한마디 (관리자가 쓴 글). 회의실·교육장·강당에만 보인다 */
   note?: string;
+  /** 숨은 고양이 (방 안 %). 누르면 그 자리로 가서 onCat */
+  cat?: { x: number; y: number } | null;
+  onCat?: () => void;
 };
 
-export default function RoomScene({ kind, label, children, onOpen, onSay, others, onPose, music, viewer, note }: Props) {
+export default function RoomScene({ kind, label, children, onOpen, onSay, others, onPose, music, viewer, note, cat, onCat }: Props) {
   const [pose, setPose] = useState<Pose>({ type: "stand", x: 50, y: 10 });
   const [water, setWater] = useState(0);
   const [drops, setDrops] = useState(false);
@@ -173,6 +177,23 @@ export default function RoomScene({ kind, label, children, onOpen, onSay, others
         {floorItems(kind)}
         {drops ? <div className={styles.drops} aria-hidden="true" /> : null}
       </div>
+      {cat ? (
+        <button
+          type="button"
+          className={styles.cat}
+          style={{ left: `${cat.x}%`, bottom: `${cat.y}%` }}
+          aria-label="숨은 고양이"
+          onClick={(e) => {
+            e.stopPropagation();
+            if (viewer) return;
+            setPose({ type: "stand", x: Math.min(88, Math.max(12, cat.x)), y: Math.max(4, cat.y - 4) });
+            onCat?.();
+          }}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={CAT_DATA_URI} alt="" width={40} height={35} />
+        </button>
+      ) : null}
       {(others ?? []).map((o) => (
         <div
           key={o.id}
