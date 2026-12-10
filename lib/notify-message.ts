@@ -24,7 +24,7 @@ export function messageFor(course: PublicCourse, kind: NoticeKind): PushMessage 
       // 연수원 교육은 주차 신청 마감이 오늘이라 한 줄 붙인다 (알림 개수는 그대로)
       body:
         `${course.title} · 내일 ${compactTime(new Date(course.starts_at))} · ${place}` +
-        (needsParking(course) ? "\n🚗 차를 가져오시면 오늘까지 주차를 신청해 주세요" : ""),
+        (needsParking(course) ? "\n🚗 오늘까지 주차를 신청해 주세요" : ""),
       url,
     };
   }
