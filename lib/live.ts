@@ -12,6 +12,9 @@ export const OX_MAX = 60;
 /** 이보다 오래된 OX 문제는 감춘다 */
 export const OX_MAX_MS = 2 * 60 * 60_000;
 export const QUESTION_MAX = 100;
+export const ANSWER_MAX = 200;
+/** 직원에게 보여 주는 답변 수 (최근 것부터) */
+export const QA_SHOW = 20;
 /** 한 기기가 질문을 다시 보낼 수 있는 간격 */
 export const QUESTION_GAP_MS = 15_000;
 
@@ -22,13 +25,22 @@ export type LiveView = {
   /** 질문 받는 중인지 */
   qOpen: boolean;
   /** 전광판에 띄운 질문 */
-  shown: { id: number; text: string; nickname: string | null } | null;
+  shown: { id: number; text: string; nickname: string | null; answer: string | null } | null;
+  /** 답이 달려 모두에게 공개된 질문들 (최근 것부터) */
+  qa: { id: number; text: string; nickname: string | null; answer: string; answered_at: string }[];
 };
 
-export const EMPTY_LIVE: LiveView = { timer: null, ox: null, qOpen: false, shown: null };
+export const EMPTY_LIVE: LiveView = { timer: null, ox: null, qOpen: false, shown: null, qa: [] };
 
 /** 관리자 화면에서 보는 질문 */
-export type LiveQuestion = { id: number; text: string; nickname: string | null; hidden: boolean; created_at: string };
+export type LiveQuestion = {
+  id: number;
+  text: string;
+  nickname: string | null;
+  hidden: boolean;
+  created_at: string;
+  answer: string | null;
+};
 
 /** 글자를 다듬는다. 비었으면 null, 너무 길면 false */
 export function cleanText(v: unknown, max: number): string | null | false {

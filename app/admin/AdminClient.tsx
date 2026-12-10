@@ -7,7 +7,7 @@ import { formatCourseWhen, kstDateKey, TZ } from "@/lib/date";
 import { BOARD_ROOMS, NOTE_MAX, type RoomNotes } from "@/lib/room-notes";
 import { NOTICE_MAX } from "@/lib/course-notices";
 import { CAT_PLACES, HINT_MAX, catPlaceLabel, type CatGame } from "@/lib/cat";
-import { OX_MAX, TIMER_LABEL_MAX, timeLeft, timerVisible, type LiveQuestion, type LiveView } from "@/lib/live";
+import { ANSWER_MAX, OX_MAX, TIMER_LABEL_MAX, timeLeft, timerVisible, type LiveQuestion, type LiveView } from "@/lib/live";
 import { isIos, isStandalone, pushSupported, requestPushSubscription } from "@/lib/push-client";
 import styles from "./admin.module.css";
 
@@ -348,7 +348,12 @@ function LiveHelper({ onLoggedOut }: { onLoggedOut: () => void }) {
   return (
     <article className={`bubble ${styles.card}`}>
       <h2 className={styles.cardTitle}>🎤 강의 도우미</h2>
-      <p className={styles.meta}>강의장 큰 화면에 전광판(/board)을 띄워 두고 쓰세요. 휴대폰 알림은 가지 않고, 앱 화면 위 띠와 전광판에만 보여요.</p>
+      <p className={styles.meta}>
+        강의장 큰 화면(TV·노트북)에 <b>전광판</b>을 띄워 두고 쓰세요. 휴대폰 알림은 가지 않고, 직원 화면 위 작은 칩과 전광판에만 보여요.
+      </p>
+      <a className="btn btnSmall" href="/board" target="_blank" rel="noopener">
+        📺 전광판 열기 (새 창)
+      </a>
       {msg ? <p className={styles.error}>{msg}</p> : null}
 
       <h3 className={styles.liveTitle}>⏰ 쉬는 시간 타이머</h3>
@@ -482,6 +487,7 @@ function LiveHelper({ onLoggedOut }: { onLoggedOut: () => void }) {
                 {q.nickname ? `${q.nickname}님` : "별명 없음"} ·{" "}
                 {new Date(q.created_at).toLocaleTimeString("ko-KR", { timeZone: TZ, hour: "2-digit", minute: "2-digit" })}
               </p>
+              <AnswerBox q={q} busy={busy} onSave={(text) => act({ action: "q_answer", id: q.id, text })} />
               <div className={styles.liveButtons}>
                 <button type="button" className="btn btnSmall" disabled={busy || view?.shown?.id === q.id} onClick={() => act({ action: "q_show", id: q.id })}>
                   전광판에 띄우기
@@ -495,6 +501,61 @@ function LiveHelper({ onLoggedOut }: { onLoggedOut: () => void }) {
         </ul>
       )}
     </article>
+  );
+}
+
+/** 질문 하나의 답변: 적고 [답변 달기]하면 모든 직원에게 공개된다 */
+function AnswerBox({ q, busy, onSave }: { q: LiveQuestion; busy: boolean; onSave: (text: string) => Promise<boolean> }) {
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState(q.answer ?? "");
+  if (q.answer && !editing) {
+    return (
+      <div className={styles.answered}>
+        <p className={styles.qText}>💬 {q.answer}</p>
+        <p className={styles.qWho}>모든 직원에게 공개됨</p>
+        <button
+          type="button"
+          className="btn btnLight btnSmall"
+          onClick={() => {
+            setText(q.answer ?? "");
+            setEditing(true);
+          }}
+        >
+          답변 고치기
+        </button>
+      </div>
+    );
+  }
+  return (
+    <div className={styles.answerBox}>
+      <textarea
+        className={styles.input}
+        rows={2}
+        value={text}
+        maxLength={ANSWER_MAX}
+        placeholder="답변을 적으면 질문과 함께 모든 직원에게 보여요"
+        onChange={(e) => setText(e.target.value)}
+      />
+      <div className={styles.liveButtons}>
+        <button
+          type="button"
+          className="btn btnSmall"
+          disabled={busy || (!text.trim() && !q.answer)}
+          onClick={async () => {
+            const msg = text.trim() ? "이 답변을 모든 직원에게 공개할까요?" : "답변을 지우고 공개를 거둘까요?";
+            if (!window.confirm(msg)) return;
+            if (await onSave(text)) setEditing(false);
+          }}
+        >
+          {text.trim() ? "답변 달기" : "답변 지우기"}
+        </button>
+        {editing ? (
+          <button type="button" className="btn btnLight btnSmall" onClick={() => setEditing(false)}>
+            그만두기
+          </button>
+        ) : null}
+      </div>
+    </div>
   );
 }
 

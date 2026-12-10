@@ -64,6 +64,7 @@ export default function LiveBoard({ view }: { view: LiveView }) {
         <section className={`${styles.card} ${styles.wide}`} key={view.shown.id}>
           <p className={styles.label}>🙋 {view.shown.nickname ? `${view.shown.nickname}님의 질문` : "질문"}</p>
           <p className={styles.question}>{view.shown.text}</p>
+          {view.shown.answer ? <p className={styles.answer}>💬 {view.shown.answer}</p> : null}
         </section>
       ) : view.qOpen ? (
         <section className={styles.card}>

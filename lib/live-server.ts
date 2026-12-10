@@ -1,5 +1,5 @@
 import "server-only";
-import { EMPTY_LIVE, LIVE_CHANNEL, LIVE_EVENT, OX_MAX_MS, type LiveView } from "@/lib/live";
+import { EMPTY_LIVE, LIVE_CHANNEL, LIVE_EVENT, OX_MAX_MS, QA_SHOW, type LiveView } from "@/lib/live";
 import { getServerSupabase } from "@/lib/supabase/server";
 
 export const STATE_COLUMNS = "timer_ends_at, timer_label, ox_round, ox_question, ox_status, ox_answer, ox_started_at, q_open, q_shown";
@@ -32,8 +32,17 @@ export async function readLive(): Promise<LiveView> {
   const { data, error } = await sb.from("live_state").select(STATE_COLUMNS).eq("id", 1).maybeSingle();
   if (error) throw error;
   const row = data as StateRow | null;
-  if (!row) return EMPTY_LIVE;
-  const view: LiveView = { ...EMPTY_LIVE, qOpen: row.q_open };
+  // 답이 달린 질문 (숨긴 것 빼고). 0008 칸이 없으면 빈 목록
+  const qa = await sb
+    .from("live_questions")
+    .select("id, text, nickname, answer, answered_at")
+    .eq("hidden", false)
+    .not("answer", "is", null)
+    .order("answered_at", { ascending: false })
+    .limit(QA_SHOW);
+  const answered = (qa.error ? [] : (qa.data ?? [])) as LiveView["qa"];
+  if (!row) return { ...EMPTY_LIVE, qa: answered };
+  const view: LiveView = { ...EMPTY_LIVE, qOpen: row.q_open, qa: answered };
   if (row.timer_ends_at) view.timer = { endsAt: row.timer_ends_at, label: row.timer_label ?? "쉬는 시간" };
   const fresh = row.ox_started_at && Date.now() - new Date(row.ox_started_at).getTime() < OX_MAX_MS;
   if (row.ox_round && row.ox_question && row.ox_status && fresh) {
@@ -49,7 +58,14 @@ export async function readLive(): Promise<LiveView> {
   }
   if (row.q_shown) {
     const q = await sb.from("live_questions").select("id, text, nickname, hidden").eq("id", row.q_shown).maybeSingle();
-    if (q.data && !q.data.hidden) view.shown = { id: q.data.id, text: q.data.text, nickname: q.data.nickname };
+    if (q.data && !q.data.hidden) {
+      view.shown = {
+        id: q.data.id,
+        text: q.data.text,
+        nickname: q.data.nickname,
+        answer: answered.find((a) => a.id === q.data!.id)?.answer ?? null,
+      };
+    }
   }
   return view;
 }

@@ -18,7 +18,6 @@ import type { PublicCourse } from "@/lib/courses";
 import { REACTIONS, useSpace } from "@/lib/presence";
 import { useFloaters } from "@/lib/useFloaters";
 import { useRoomNotes } from "@/lib/useRoomNotes";
-import CatBanner from "@/components/CatBanner";
 import LiveBar from "@/components/LiveBar";
 import { useLive } from "@/lib/useLive";
 import { useCatGame } from "@/lib/useCatGame";
@@ -53,8 +52,7 @@ export default function PlaceClient({ building }: Props) {
   return (
     <>
       {/* 건물 안은 층 고르기 줄 아래에 띄운다 */}
-      <CatBanner game={cat.game} me={me.nickname} top={bannerTop} />
-      <LiveBar view={live.view} top={cat.game ? bannerTop + 52 : bannerTop} nickname={me.nickname} vote={live.vote} ask={live.ask} />
+      <LiveBar view={live.view} cat={cat.game} top={bannerTop} nickname={me.nickname} vote={live.vote} ask={live.ask} />
       {building === "home" ? (
         <HomePlace me={me} courses={courses} />
       ) : (

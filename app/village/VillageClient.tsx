@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import ChatBar from "@/components/ChatBar";
 import { useCourses } from "@/components/useCourses";
 import { todayEvents } from "@/lib/village-events";
-import CatBanner from "@/components/CatBanner";
 import LiveBar from "@/components/LiveBar";
 import { useLive } from "@/lib/useLive";
 import { useCatGame } from "@/lib/useCatGame";
@@ -171,10 +170,10 @@ export default function VillageClient() {
         <span className={styles.place}>마을</span>
         <span className={styles.count}>{peers.length > 0 ? `지금 ${peers.length + 1}명이 있어요` : "지금 나 혼자예요"}</span>
       </header>
-      <CatBanner game={cat.game} me={me.nickname} />
       <LiveBar
         view={live.view}
-        top={cat.game ? 116 : 64}
+        cat={cat.game}
+        top={64}
         nickname={me.nickname}
         vote={live.vote}
         ask={live.ask}

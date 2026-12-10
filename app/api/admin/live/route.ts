@@ -1,19 +1,19 @@
 import { connection, NextResponse } from "next/server";
 import { isAdmin } from "@/lib/admin";
-import { cleanText, OX_MAX, TIMER_LABEL_MAX, TIMER_MAX_MIN, type LiveQuestion } from "@/lib/live";
+import { ANSWER_MAX, cleanText, OX_MAX, TIMER_LABEL_MAX, TIMER_MAX_MIN, type LiveQuestion } from "@/lib/live";
 import { publishLive, readLive, writeLive } from "@/lib/live-server";
 import { getServerSupabase } from "@/lib/supabase/server";
 
 const DB_HINT = "강의 도우미 표를 못 읽었어요. DB에 0007 표를 넣었는지 확인해 주세요";
 
 async function questions(): Promise<LiveQuestion[]> {
-  const { data, error } = await getServerSupabase()
-    .from("live_questions")
-    .select("id, text, nickname, hidden, created_at")
-    .order("created_at", { ascending: false })
-    .limit(50);
-  if (error) throw error;
-  return (data ?? []) as LiveQuestion[];
+  const db = () => getServerSupabase().from("live_questions");
+  const res = await db().select("id, text, nickname, hidden, created_at, answer").order("created_at", { ascending: false }).limit(50);
+  if (!res.error) return (res.data ?? []) as LiveQuestion[];
+  // 답변 칸(0008)이 아직 없으면 답 없이
+  const old = await db().select("id, text, nickname, hidden, created_at").order("created_at", { ascending: false }).limit(50);
+  if (old.error) throw old.error;
+  return (old.data ?? []).map((q) => ({ ...q, answer: null })) as LiveQuestion[];
 }
 
 // 관리자 전용: 지금 상태 + 최근 질문 50개
@@ -29,7 +29,15 @@ export async function GET() {
   }
 }
 
-type Body = { action?: unknown; minutes?: unknown; label?: unknown; question?: unknown; answer?: unknown; id?: unknown };
+type Body = {
+  action?: unknown;
+  minutes?: unknown;
+  label?: unknown;
+  question?: unknown;
+  answer?: unknown;
+  id?: unknown;
+  text?: unknown;
+};
 
 // 관리자 전용: 타이머·OX·질문함 켜고 끄기
 export async function POST(req: Request) {
@@ -87,6 +95,22 @@ export async function POST(req: Request) {
           if (now.shown?.id === id) await writeLive({ q_shown: null });
         } else {
           await writeLive({ q_shown: id });
+        }
+        break;
+      }
+      case "q_answer": {
+        // 답을 달면 모두에게 공개, 비우면 공개를 거둔다
+        const id = Number(b.id);
+        if (!Number.isInteger(id) || id < 1) return bad("질문을 골라 주세요");
+        const text = cleanText(b.text, ANSWER_MAX);
+        if (text === false) return bad(`답변은 ${ANSWER_MAX}자까지 써 주세요`);
+        const { error } = await getServerSupabase()
+          .from("live_questions")
+          .update({ answer: text, answered_at: text ? new Date().toISOString() : null })
+          .eq("id", id);
+        if (error) {
+          console.error("[api/admin/live q_answer]", error);
+          return NextResponse.json({ error: "답변 칸이 없어요. DB에 0008을 넣었는지 확인해 주세요" }, { status: 500 });
         }
         break;
       }
