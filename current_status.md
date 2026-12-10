@@ -67,6 +67,8 @@
 - 2026-12-10 · 알림: 로컬 `.env.local`에 VAPID 키가 없고 앱 안 브라우저는 알림을 못 써서 로컬 테스트 불가. 운영(Vercel)에 VAPID 2개·CRON_SECRET이 들어갔는지 사용자 확인 필요
 - 2026-12-10 · 벽시계(`WallClock` in `RoomScene.tsx`): 회의실·교육장, 한국 시간 1초마다. 확인함
 - 2026-12-10 · 칠판 한마디: `0004_room_notes.sql`(사용자 실행 대기), `lib/room-notes.ts`(`BOARD_ROOMS`), `GET /api/notes`, `PUT /api/admin/notes`, 관리자 화면 '칠판 한마디' 칸, `useRoomNotes`(1분마다)로 방·전광판에 표시. 표가 없으면 빈 칠판. 0004 사용자 실행함. 로컬에서 관리자 로그인 → 3개 방 쓰기·표시, 41자·칠판 없는 방 400, 로그인 없이 401 확인 후 테스트 글은 지움. 로컬 `.env.local`의 ADMIN_PASSWORD는 이 컴퓨터 전용 테스트 값(`local-…`)이라 운영(Vercel) 비밀번호와 다르다
+- 2026-12-10 · 알림 원인: Vercel에 `NEXT_PUBLIC_VAPID_PUBLIC_KEY`가 없었다(비밀 키·CRON_SECRET은 있음). 새 VAPID 키 쌍을 만들어 `.env.local`에 넣음 → 사용자가 Vercel에 공개 키 추가·비밀 키 교체·Redeploy 하기로 함
+- 2026-12-10 · 관리자 '내 폰으로 테스트 알림'(`POST /api/admin/test-push`, 저장 안 함). 로그인 없이 401, 잘못된 주소 400 확인. 실제 폰 도착은 Vercel 키 반영 뒤 확인
 
 ## 진행 중
 

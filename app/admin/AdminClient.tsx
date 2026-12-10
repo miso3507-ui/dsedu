@@ -5,6 +5,7 @@ import { BUILDING_NAMES, FLOORS } from "@/lib/buildings";
 import type { CourseInput } from "@/lib/course-input";
 import { formatCourseWhen, kstDateKey, TZ } from "@/lib/date";
 import { BOARD_ROOMS, NOTE_MAX, type RoomNotes } from "@/lib/room-notes";
+import { isIos, isStandalone, pushSupported, requestPushSubscription } from "@/lib/push-client";
 import styles from "./admin.module.css";
 
 type AdminCourse = {
@@ -159,6 +160,7 @@ export default function AdminClient() {
               </button>
             </article>
           ))}
+          <TestPush onLoggedOut={() => setView({ name: "login" })} />
           <BoardNotes onLoggedOut={() => setView({ name: "login" })} />
         </section>
       ) : null}
@@ -179,6 +181,56 @@ export default function AdminClient() {
         />
       ) : null}
     </main>
+  );
+}
+
+/** 내 폰으로 테스트 알림: 이 기기에서 알림을 허용하고 바로 한 번 보내 본다 (저장하지 않음) */
+function TestPush({ onLoggedOut }: { onLoggedOut: () => void }) {
+  const [msg, setMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function send() {
+    setMsg(null);
+    if (isIos() && !isStandalone()) {
+      setMsg("아이폰은 사파리 공유 → 홈 화면에 추가 후, 그 아이콘으로 열어야 알림을 받을 수 있어요");
+      return;
+    }
+    if (!pushSupported()) {
+      setMsg("이 브라우저는 알림을 못 받아요. 크롬(안드로이드)이나 홈 화면 앱(아이폰)으로 열어 주세요");
+      return;
+    }
+    setBusy(true);
+    try {
+      const sub = await requestPushSubscription();
+      if (sub === "denied") {
+        setMsg("알림이 꺼져 있어요. 휴대폰 설정에서 이 사이트 알림을 켜 주세요");
+        return;
+      }
+      const res = await fetch("/api/admin/test-push", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ subscription: sub }),
+      });
+      if (res.status === 401) return onLoggedOut();
+      const json = (await res.json().catch(() => ({}))) as { error?: string };
+      setMsg(res.ok ? "보냈어요. 몇 초 안에 알림이 떠요" : (json.error ?? "보내지 못했어요"));
+    } catch (err) {
+      console.error("[admin] test push", err);
+      setMsg("알림을 켜지 못했어요. Vercel의 VAPID 공개 키와 Redeploy를 확인해 주세요");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <article className={`bubble ${styles.card}`}>
+      <h2 className={styles.cardTitle}>내 폰으로 테스트 알림</h2>
+      <p className={styles.meta}>이 화면을 휴대폰으로 열고 누르면, 이 휴대폰에 알림이 바로 와요. (저장하지 않아요)</p>
+      <button type="button" className="btn btnSmall" onClick={send} disabled={busy}>
+        {busy ? "보내는 중…" : "테스트 알림 보내기"}
+      </button>
+      {msg ? <p className={styles.meta}>{msg}</p> : null}
+    </article>
   );
 }
 
