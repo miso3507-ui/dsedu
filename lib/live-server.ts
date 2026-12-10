@@ -5,6 +5,7 @@ import {
   LIVE_EVENT,
   BOARD_MAX,
   OX_MAX_MS,
+  OX_REVEAL_SHOW_MS,
   QA_SHOW,
   RANKING_MAX,
   WINNERS_MAX,
@@ -125,7 +126,11 @@ export async function readLive(): Promise<LiveView> {
       endsAt: row.timer_ends_at,
       label: row.timer_label ?? "쉬는 시간",
     };
-  const fresh = row.ox_started_at && Date.now() - new Date(row.ox_started_at).getTime() < OX_MAX_MS;
+  // 문제는 2시간까지, 정답 공개 뒤에는 3분까지 (게임 중이면 다음 문제를 낼 때까지)
+  const oxAge = row.ox_started_at ? Date.now() - new Date(row.ox_started_at).getTime() : Infinity;
+  const gamePlaying = gameRow?.ox_game_status === "playing";
+  const fresh =
+    oxAge < OX_MAX_MS && (row.ox_status !== "revealed" || gamePlaying || oxAge < OX_REVEAL_SHOW_MS);
   if (row.ox_round && row.ox_question && row.ox_status && fresh) {
     const [o, x] = await Promise.all([countPick(row.ox_round, true), countPick(row.ox_round, false)]);
     view.ox = {

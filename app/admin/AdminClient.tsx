@@ -605,6 +605,24 @@ function LiveHelper({ onLoggedOut }: { onLoggedOut: () => void }) {
           {view?.qOpen ? "그만 받기" : "질문 받기"}
         </button>
       </div>
+      {visible.length ? (
+        <div className={styles.liveRow}>
+          <p className={styles.meta}>강의가 끝나면 정리해서 다음 강의를 깨끗하게 시작하세요</p>
+          <button
+            type="button"
+            className="btn btnLight btnSmall"
+            disabled={busy}
+            onClick={() =>
+              act(
+                { action: "q_clear" },
+                `받은 질문 ${visible.length}개를 모두 정리할까요? 목록·전광판·직원 화면의 질문과 답변이 사라져요 (기록은 남아요)`,
+              )
+            }
+          >
+            🧹 질문 모두 정리
+          </button>
+        </div>
+      ) : null}
       {view?.board.length ? (
         <div className={styles.liveRow}>
           <p className={styles.meta}>

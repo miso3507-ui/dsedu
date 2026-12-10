@@ -11,6 +11,8 @@ export const TIMER_AFTER_MS = 5 * 60_000;
 export const OX_MAX = 60;
 /** 이보다 오래된 OX 문제는 감춘다 */
 export const OX_MAX_MS = 2 * 60 * 60_000;
+/** 정답을 공개한 OX 문제는 이만큼 뒤에 저절로 내려간다 (게임 중에는 다음 문제까지 남는다) */
+export const OX_REVEAL_SHOW_MS = 3 * 60_000;
 export const QUESTION_MAX = 100;
 /** 맞힌 사람 별명을 이만큼까지 보여 준다 */
 export const WINNERS_MAX = 40;

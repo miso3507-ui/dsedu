@@ -90,7 +90,8 @@ export async function POST(req: Request) {
         if (typeof b.answer !== "boolean") return bad("정답을 골라 주세요");
         const view = await readLive();
         if (!view.ox) return bad("지금 낸 문제가 없어요");
-        await writeLive({ ox_status: "revealed", ox_answer: b.answer });
+        // ox_started_at을 공개 시각으로 바꿔서 3분 뒤 저절로 내려가게 한다
+        await writeLive({ ox_status: "revealed", ox_answer: b.answer, ox_started_at: new Date().toISOString() });
         // 게임 중이면 이 문제를 게임에 넣고, 정한 수를 다 냈으면 결과 발표
         const g = await readGameRow();
         if (g?.ox_game && g.ox_game_status === "playing") {
@@ -191,6 +192,14 @@ export async function POST(req: Request) {
           console.error("[api/admin/live q_answer]", error);
           return NextResponse.json({ error: "답변 칸이 없어요. DB에 0008을 넣었는지 확인해 주세요" }, { status: 500 });
         }
+        break;
+      }
+      case "q_clear": {
+        // 강의가 끝나면: 받은 질문을 모두 숨기고(기록은 남김) 전광판·직원 질문·답변을 비운다
+        const db = getServerSupabase().from("live_questions");
+        const { error } = await db.update({ hidden: true, on_board_at: null }).eq("hidden", false);
+        if (error) throw error;
+        await writeLive({ q_shown: null });
         break;
       }
       case "q_unshow": {
