@@ -17,7 +17,17 @@ import { BUILDING_NAMES, FLOORS, findFloor, type BuildingId, type Floor, type Ro
 import type { PublicCourse } from "@/lib/courses";
 import { useSpace } from "@/lib/presence";
 import { useRoomNotes } from "@/lib/useRoomNotes";
-import { getJoinedCourseIds, getNotifyState, getPretaskDone, setLastPlace, setPretaskDone, STORAGE_EVENT } from "@/lib/storage";
+import { isIos, isStandalone, pushSupported, requestPushSubscription } from "@/lib/push-client";
+import {
+  getJoinedCode,
+  getJoinedCourseIds,
+  getNotifyState,
+  getPretaskDone,
+  setLastPlace,
+  setNotifyState,
+  setPretaskDone,
+  STORAGE_EVENT,
+} from "@/lib/storage";
 import styles from "./place.module.css";
 
 type Props = { building: BuildingId };
@@ -169,6 +179,51 @@ function HomePlace({ me, courses }: { me: Me; courses: CoursesState }) {
 function MyCourseStatus({ course }: { course: PublicCourse }) {
   const [notify, setNotify] = useState<"on" | "off">("off");
   const [done, setDone] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [hint, setHint] = useState<string | null>(null);
+
+  // 알림 꺼짐을 누르면 다시 허용을 물어보고 켠다 (처음에 거절했다가 설정에서 켠 경우)
+  async function turnOn() {
+    setHint(null);
+    if (isIos() && !isStandalone()) {
+      setHint("아이폰은 사파리 공유 → 홈 화면에 추가 후, 그 아이콘으로 열어야 알림을 받을 수 있어요");
+      return;
+    }
+    if (!pushSupported()) {
+      setHint("이 브라우저는 알림을 못 받아요. 크롬(안드로이드)이나 홈 화면 앱(아이폰)으로 열어 주세요");
+      return;
+    }
+    const code = getJoinedCode(course.id);
+    if (!code) {
+      setHint("교육 코드를 다시 넣어야 해요. 교육 목록에서 참여하기를 눌러 주세요");
+      return;
+    }
+    setBusy(true);
+    try {
+      const sub = await requestPushSubscription();
+      if (sub === "denied") {
+        setHint(
+          isIos()
+            ? "아이폰 설정 → 알림 → 대신동에서 알림 허용을 켠 뒤 다시 눌러 주세요"
+            : "주소창 왼쪽 자물쇠 → 권한(사이트 설정) → 알림 → 허용으로 바꾼 뒤 새로고침하고 다시 눌러 주세요",
+        );
+        return;
+      }
+      const res = await fetch("/api/subscribe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ courseId: course.id, code, subscription: sub }),
+      });
+      if (!res.ok) throw new Error(String(res.status));
+      setNotifyState(course.id, "on");
+      setNotify("on");
+    } catch (err) {
+      console.error("[place] notify on", err);
+      setHint("알림을 켜지 못했어요. 잠시 뒤 다시 눌러 주세요");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -178,9 +233,14 @@ function MyCourseStatus({ course }: { course: PublicCourse }) {
 
   return (
     <>
-      <span className={notify === "on" ? styles.notifyOn : styles.notifyOff}>
-        알림 {notify === "on" ? "켜짐" : "꺼짐"}
-      </span>
+      {notify === "on" ? (
+        <span className={styles.notifyOn}>알림 켜짐</span>
+      ) : (
+        <button type="button" className={styles.notifyOff} onClick={turnOn} disabled={busy}>
+          {busy ? "켜는 중…" : "알림 꺼짐 · 눌러서 켜기"}
+        </button>
+      )}
+      {hint ? <span className={styles.notifyHint}>{hint}</span> : null}
       {course.pretask_title ? (
         <label className={styles.check}>
           <input

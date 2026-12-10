@@ -231,6 +231,15 @@
 .notifyOff {
   background: #f6e3d3;
   color: #b0642a;
+  border: 0;
+  font: inherit;
+  cursor: pointer;
+}
+
+.notifyHint {
+  flex-basis: 100%;
+  font-size: 16px;
+  color: #b0642a;
 }
 
 .check {
