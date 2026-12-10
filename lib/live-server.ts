@@ -1,8 +1,20 @@
 import "server-only";
-import { EMPTY_LIVE, LIVE_CHANNEL, LIVE_EVENT, OX_MAX_MS, QA_SHOW, WINNERS_MAX, type LiveView } from "@/lib/live";
+import {
+  EMPTY_LIVE,
+  LIVE_CHANNEL,
+  LIVE_EVENT,
+  BOARD_MAX,
+  OX_MAX_MS,
+  QA_SHOW,
+  RANKING_MAX,
+  WINNERS_MAX,
+  type LiveView,
+  type OxGame,
+} from "@/lib/live";
 import { getServerSupabase } from "@/lib/supabase/server";
 
-export const STATE_COLUMNS = "timer_ends_at, timer_label, ox_round, ox_question, ox_status, ox_answer, ox_started_at, q_open, q_shown";
+export const STATE_COLUMNS =
+  "timer_ends_at, timer_label, ox_round, ox_question, ox_status, ox_answer, ox_started_at, q_open, q_shown";
 
 type StateRow = {
   timer_ends_at: string | null;
@@ -14,7 +26,71 @@ type StateRow = {
   ox_started_at: string | null;
   q_open: boolean;
   q_shown: number | null;
+  ox_game?: string | null;
+  ox_game_status?: "playing" | "done" | null;
+  ox_game_started_at?: string | null;
+  ox_game_total?: number | null;
 };
+
+export const GAME_COLUMNS = "ox_game, ox_game_status, ox_game_total";
+export type GameRow = {
+  ox_game: string | null;
+  ox_game_status: "playing" | "done" | null;
+  ox_game_total: number | null;
+};
+
+/** 게임 칸 (0009 전이면 null) */
+export async function readGameRow(): Promise<GameRow | null> {
+  const { data, error } = await getServerSupabase().from("live_state").select(GAME_COLUMNS).eq("id", 1).maybeSingle();
+  if (error || !data) return null;
+  return data as GameRow;
+}
+
+/** 게임 점수: 정답 공개한 문제마다 마지막으로 고른 답이 맞으면 1점 */
+async function readGame(g: GameRow, openRound: string | null): Promise<OxGame | null> {
+  if (!g.ox_game || !g.ox_game_status) return null;
+  const sb = getServerSupabase();
+  const { data: rounds, error } = await sb.from("ox_rounds").select("round, answer").eq("game", g.ox_game);
+  if (error) return null;
+  const answers = new Map((rounds ?? []).map((r) => [r.round as string, r.answer as boolean]));
+  const players = new Map<string, { nickname: string; score: number; at: string }>();
+  if (answers.size) {
+    const { data: votes } = await sb
+      .from("ox_votes")
+      .select("round, voter, nickname, pick, created_at")
+      .in("round", [...answers.keys()])
+      .limit(5000);
+    for (const v of votes ?? []) {
+      const p = players.get(v.voter) ?? {
+        nickname: v.nickname ?? "직원",
+        score: 0,
+        at: "",
+      };
+      if (v.nickname && v.created_at > p.at) {
+        p.nickname = v.nickname;
+        p.at = v.created_at;
+      }
+      if (answers.get(v.round) === v.pick) p.score += 1;
+      players.set(v.voter, p);
+    }
+  }
+  const sorted = [...players.values()].sort((a, b) => b.score - a.score || a.nickname.localeCompare(b.nickname, "ko"));
+  const ranking = sorted.slice(0, RANKING_MAX).map((p) => ({
+    nickname: p.nickname,
+    score: p.score,
+    rank: 1 + sorted.filter((q) => q.score > p.score).length,
+  }));
+  const revealed = answers.size;
+  const total = g.ox_game_total ?? revealed;
+  const waiting = openRound && !answers.has(openRound) ? 1 : 0;
+  return {
+    status: g.ox_game_status,
+    total,
+    revealed,
+    current: Math.min(total, revealed + waiting),
+    ranking,
+  };
+}
 
 async function countPick(round: string, pick: boolean) {
   const { count, error } = await getServerSupabase()
@@ -42,8 +118,13 @@ export async function readLive(): Promise<LiveView> {
     .limit(QA_SHOW);
   const answered = (qa.error ? [] : (qa.data ?? [])) as LiveView["qa"];
   if (!row) return { ...EMPTY_LIVE, qa: answered };
+  const gameRow = await readGameRow();
   const view: LiveView = { ...EMPTY_LIVE, qOpen: row.q_open, qa: answered };
-  if (row.timer_ends_at) view.timer = { endsAt: row.timer_ends_at, label: row.timer_label ?? "쉬는 시간" };
+  if (row.timer_ends_at)
+    view.timer = {
+      endsAt: row.timer_ends_at,
+      label: row.timer_label ?? "쉬는 시간",
+    };
   const fresh = row.ox_started_at && Date.now() - new Date(row.ox_started_at).getTime() < OX_MAX_MS;
   if (row.ox_round && row.ox_question && row.ox_status && fresh) {
     const [o, x] = await Promise.all([countPick(row.ox_round, true), countPick(row.ox_round, false)]);
@@ -68,18 +149,57 @@ export async function readLive(): Promise<LiveView> {
       view.ox.winners = (w ?? []).map((r) => r.nickname as string);
     }
   }
-  if (row.q_shown) {
-    const q = await sb.from("live_questions").select("id, text, nickname, hidden").eq("id", row.q_shown).maybeSingle();
-    if (q.data && !q.data.hidden) {
-      view.shown = {
-        id: q.data.id,
-        text: q.data.text,
-        nickname: q.data.nickname,
-        answer: answered.find((a) => a.id === q.data!.id)?.answer ?? null,
-      };
-    }
-  }
+  if (gameRow) view.game = await readGame(gameRow, view.ox?.status === "open" ? view.ox.round : null);
+  view.board = await readBoard(row.q_shown);
   return view;
+}
+
+/** 전광판에 띄운 질문들 (먼저 띄운 순). 0009 전이면 예전처럼 한 개 (q_shown) */
+async function readBoard(legacy: number | null): Promise<LiveView["board"]> {
+  const sb = getServerSupabase();
+  const multi = await sb
+    .from("live_questions")
+    .select("id, text, nickname, answer")
+    .eq("hidden", false)
+    .not("on_board_at", "is", null)
+    .order("on_board_at", { ascending: true })
+    .limit(BOARD_MAX);
+  if (!multi.error) return (multi.data ?? []) as LiveView["board"];
+  if (!legacy) return [];
+  const one = await sb.from("live_questions").select("id, text, nickname, hidden").eq("id", legacy).maybeSingle();
+  if (!one.data || one.data.hidden) return [];
+  return [
+    {
+      id: one.data.id,
+      text: one.data.text,
+      nickname: one.data.nickname,
+      answer: null,
+    },
+  ];
+}
+
+/** 질문을 전광판에 띄운다. 넘치면 가장 먼저 띄운 것부터 내린다. 0009 전이면 한 개만 */
+export async function boardShow(id: number) {
+  const db = () => getServerSupabase().from("live_questions");
+  const { error } = await db().update({ on_board_at: new Date().toISOString() }).eq("id", id);
+  if (error) {
+    await writeLive({ q_shown: id });
+    return;
+  }
+  const { data } = await db()
+    .select("id")
+    .not("on_board_at", "is", null)
+    .eq("hidden", false)
+    .order("on_board_at", { ascending: false });
+  const extra = (data ?? []).slice(BOARD_MAX).map((r) => r.id as number);
+  if (extra.length) await db().update({ on_board_at: null }).in("id", extra);
+}
+
+/** 전광판에서 내린다 (id 없으면 모두) */
+export async function boardHide(id?: number) {
+  const q = getServerSupabase().from("live_questions").update({ on_board_at: null });
+  await (id ? q.eq("id", id) : q.not("on_board_at", "is", null));
+  await writeLive({ q_shown: null });
 }
 
 /** 상태를 바꾼다 (줄이 없으면 만든다) */

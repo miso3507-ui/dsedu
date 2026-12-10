@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { timeLeft, timerVisible, type LiveView } from "@/lib/live";
+import { gameWinners, timeLeft, timerVisible, type LiveView } from "@/lib/live";
 import styles from "./LiveBoard.module.css";
 
 /** 전광판 아래쪽 큰 판: 쉬는 시간 카운트다운 · OX 퀴즈 · 띄운 질문 */
@@ -16,7 +16,8 @@ export default function LiveBoard({ view }: { view: LiveView }) {
   }, [view.timer]);
 
   const showTimer = now > 0 && timerVisible(view.timer, now);
-  if (!showTimer && !view.ox && !view.shown && !view.qOpen) return null;
+  const game = view.game;
+  if (!showTimer && !view.ox && !view.board.length && !view.qOpen && !game) return null;
   const left = view.timer ? timeLeft(view.timer.endsAt, now) : null;
   const ox = view.ox;
   const total = ox ? ox.o + ox.x : 0;
@@ -40,7 +41,10 @@ export default function LiveBoard({ view }: { view: LiveView }) {
               const right = ox.answer === pick;
               const wrong = ox.answer !== null && !right;
               return (
-                <div key={String(pick)} className={`${styles.side} ${pick ? styles.o : styles.x} ${right ? styles.right : ""} ${wrong ? styles.wrong : ""}`}>
+                <div
+                  key={String(pick)}
+                  className={`${styles.side} ${pick ? styles.o : styles.x} ${right ? styles.right : ""} ${wrong ? styles.wrong : ""}`}
+                >
                   <span className={styles.mark}>{pick ? "O" : "X"}</span>
                   <span className={styles.bar}>
                     <span style={{ width: `${total ? (n / total) * 100 : 0}%` }} />
@@ -58,7 +62,9 @@ export default function LiveBoard({ view }: { view: LiveView }) {
               {ox.winners?.length ? (
                 <p className={styles.winners}>
                   🏆 {ox.winners.join(", ")}
-                  {(ox.answer ? ox.o : ox.x) > ox.winners.length ? ` 외 ${(ox.answer ? ox.o : ox.x) - ox.winners.length}명` : ""}
+                  {(ox.answer ? ox.o : ox.x) > ox.winners.length
+                    ? ` 외 ${(ox.answer ? ox.o : ox.x) - ox.winners.length}명`
+                    : ""}
                 </p>
               ) : null}
             </>
@@ -68,11 +74,21 @@ export default function LiveBoard({ view }: { view: LiveView }) {
         </section>
       ) : null}
 
-      {view.shown ? (
-        <section className={`${styles.card} ${styles.wide}`} key={view.shown.id}>
-          <p className={styles.label}>🙋 {view.shown.nickname ? `${view.shown.nickname}님의 질문` : "질문"}</p>
-          <p className={styles.question}>{view.shown.text}</p>
-          {view.shown.answer ? <p className={styles.answer}>💬 {view.shown.answer}</p> : null}
+      {game ? <GameCard game={game} /> : null}
+
+      {view.board.length ? (
+        <section className={`${styles.card} ${styles.wide}`}>
+          <p className={styles.label}>🙋 질문</p>
+          <ul className={styles.qlist}>
+            {view.board.map((q) => (
+              <li key={q.id}>
+                <p className={styles.q}>
+                  {q.text} <span className={styles.who}>· {q.nickname ?? "직원"}님</span>
+                </p>
+                {q.answer ? <p className={styles.a}>💬 {q.answer}</p> : null}
+              </li>
+            ))}
+          </ul>
         </section>
       ) : view.qOpen ? (
         <section className={styles.card}>
@@ -81,5 +97,51 @@ export default function LiveBoard({ view }: { view: LiveView }) {
         </section>
       ) : null}
     </div>
+  );
+}
+
+/** OX 게임: 진행 중이면 순위 TOP 5, 끝나면 다 맞힌 사람·1등 */
+function GameCard({ game }: { game: NonNullable<LiveView["game"]> }) {
+  if (game.status === "done") {
+    const w = gameWinners(game);
+    return (
+      <section className={`${styles.card} ${styles.wide} ${styles.result}`}>
+        <p className={styles.label}>🏁 OX 게임 결과 · {game.revealed}문제</p>
+        <p className={styles.question}>
+          {w.names.length
+            ? w.perfect
+              ? `🏆 다 맞힌 사람: ${w.names.join(", ")}`
+              : `🏆 1등 (${w.score}문제): ${w.names.join(", ")}`
+            : "맞힌 사람이 없어요"}
+        </p>
+        {game.ranking.length > w.names.length ? (
+          <p className={styles.hint}>
+            {game.ranking
+              .filter((r) => !w.names.includes(r.nickname))
+              .slice(0, 6)
+              .map((r) => `${r.rank}등 ${r.nickname}(${r.score})`)
+              .join(" · ")}
+          </p>
+        ) : null}
+      </section>
+    );
+  }
+  return (
+    <section className={styles.card}>
+      <p className={styles.label}>
+        🏁 OX 게임 · {game.current}/{game.total}번째
+      </p>
+      {game.ranking.length ? (
+        <ol className={styles.rank}>
+          {game.ranking.slice(0, 5).map((r, i) => (
+            <li key={`${r.nickname}-${i}`}>
+              <b>{r.rank}등</b> {r.nickname} <span className={styles.who}>{r.score}점</span>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className={styles.hint}>정답을 공개하면 순위가 나와요</p>
+      )}
+    </section>
   );
 }

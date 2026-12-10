@@ -1,19 +1,28 @@
 import { connection, NextResponse } from "next/server";
 import { isAdmin } from "@/lib/admin";
-import { ANSWER_MAX, cleanText, OX_MAX, TIMER_LABEL_MAX, TIMER_MAX_MIN, type LiveQuestion } from "@/lib/live";
-import { publishLive, readLive, writeLive } from "@/lib/live-server";
+import { ANSWER_MAX, cleanText, GAME_MAX, OX_MAX, TIMER_LABEL_MAX, TIMER_MAX_MIN, type LiveQuestion } from "@/lib/live";
+import { boardHide, boardShow, publishLive, readGameRow, readLive, STATE_COLUMNS, writeLive } from "@/lib/live-server";
 import { getServerSupabase } from "@/lib/supabase/server";
 
 const DB_HINT = "강의 도우미 표를 못 읽었어요. DB에 0007 표를 넣었는지 확인해 주세요";
 
 async function questions(): Promise<LiveQuestion[]> {
   const db = () => getServerSupabase().from("live_questions");
-  const res = await db().select("id, text, nickname, hidden, created_at, answer").order("created_at", { ascending: false }).limit(50);
+  const res = await db()
+    .select("id, text, nickname, hidden, created_at, answer")
+    .order("created_at", { ascending: false })
+    .limit(50);
   if (!res.error) return (res.data ?? []) as LiveQuestion[];
   // 답변 칸(0008)이 아직 없으면 답 없이
-  const old = await db().select("id, text, nickname, hidden, created_at").order("created_at", { ascending: false }).limit(50);
+  const old = await db()
+    .select("id, text, nickname, hidden, created_at")
+    .order("created_at", { ascending: false })
+    .limit(50);
   if (old.error) throw old.error;
-  return (old.data ?? []).map((q) => ({ ...q, answer: null })) as LiveQuestion[];
+  return (old.data ?? []).map((q) => ({
+    ...q,
+    answer: null,
+  })) as LiveQuestion[];
 }
 
 // 관리자 전용: 지금 상태 + 최근 질문 50개
@@ -37,7 +46,10 @@ type Body = {
   answer?: unknown;
   id?: unknown;
   text?: unknown;
+  total?: unknown;
 };
+
+const GAME_HINT = "게임 표가 없어요. DB에 0009를 넣었는지 확인해 주세요";
 
 // 관리자 전용: 타이머·OX·질문함 켜고 끄기
 export async function POST(req: Request) {
@@ -49,10 +61,14 @@ export async function POST(req: Request) {
     switch (b.action) {
       case "timer_start": {
         const min = Number(b.minutes);
-        if (!Number.isInteger(min) || min < 1 || min > TIMER_MAX_MIN) return bad(`1~${TIMER_MAX_MIN}분으로 적어 주세요`);
+        if (!Number.isInteger(min) || min < 1 || min > TIMER_MAX_MIN)
+          return bad(`1~${TIMER_MAX_MIN}분으로 적어 주세요`);
         const label = cleanText(b.label, TIMER_LABEL_MAX);
         if (label === false) return bad(`이름은 ${TIMER_LABEL_MAX}자까지 써 주세요`);
-        await writeLive({ timer_ends_at: new Date(Date.now() + min * 60_000).toISOString(), timer_label: label ?? "쉬는 시간" });
+        await writeLive({
+          timer_ends_at: new Date(Date.now() + min * 60_000).toISOString(),
+          timer_label: label ?? "쉬는 시간",
+        });
         break;
       }
       case "timer_stop":
@@ -75,10 +91,71 @@ export async function POST(req: Request) {
         const view = await readLive();
         if (!view.ox) return bad("지금 낸 문제가 없어요");
         await writeLive({ ox_status: "revealed", ox_answer: b.answer });
+        // 게임 중이면 이 문제를 게임에 넣고, 정한 수를 다 냈으면 결과 발표
+        const g = await readGameRow();
+        if (g?.ox_game && g.ox_game_status === "playing") {
+          const sb = getServerSupabase();
+          const { data: st } = await sb.from("live_state").select(STATE_COLUMNS).eq("id", 1).maybeSingle();
+          const { error } = await sb.from("ox_rounds").upsert({
+            round: view.ox.round,
+            game: g.ox_game,
+            question: st?.ox_question ?? view.ox.question,
+            answer: b.answer,
+            revealed_at: new Date().toISOString(),
+          });
+          if (error) throw error;
+          const { count } = await sb
+            .from("ox_rounds")
+            .select("round", { count: "exact", head: true })
+            .eq("game", g.ox_game);
+          if (g.ox_game_total && (count ?? 0) >= g.ox_game_total) await writeLive({ ox_game_status: "done" });
+        }
         break;
       }
+      case "game_start": {
+        const total = Number(b.total);
+        if (!Number.isInteger(total) || total < 1 || total > GAME_MAX)
+          return bad(`문제 수는 1~${GAME_MAX}개로 정해 주세요`);
+        try {
+          await writeLive({
+            ox_game: crypto.randomUUID(),
+            ox_game_status: "playing",
+            ox_game_total: total,
+            ox_game_started_at: new Date().toISOString(),
+          });
+        } catch (err) {
+          console.error("[api/admin/live game_start]", err);
+          return NextResponse.json({ error: GAME_HINT }, { status: 500 });
+        }
+        break;
+      }
+      case "game_end": {
+        const g = await readGameRow();
+        if (!g?.ox_game) return bad("진행 중인 게임이 없어요");
+        await writeLive({ ox_game_status: "done" });
+        break;
+      }
+      case "game_close":
+        try {
+          await writeLive({
+            ox_game: null,
+            ox_game_status: null,
+            ox_game_total: null,
+            ox_game_started_at: null,
+          });
+        } catch (err) {
+          console.error("[api/admin/live game_close]", err);
+          return NextResponse.json({ error: GAME_HINT }, { status: 500 });
+        }
+        break;
       case "ox_stop":
-        await writeLive({ ox_round: null, ox_question: null, ox_status: null, ox_answer: null, ox_started_at: null });
+        await writeLive({
+          ox_round: null,
+          ox_question: null,
+          ox_status: null,
+          ox_answer: null,
+          ox_started_at: null,
+        });
         break;
       case "q_open":
       case "q_close":
@@ -91,10 +168,9 @@ export async function POST(req: Request) {
         if (b.action === "q_hide") {
           const { error } = await getServerSupabase().from("live_questions").update({ hidden: true }).eq("id", id);
           if (error) throw error;
-          const now = await readLive();
-          if (now.shown?.id === id) await writeLive({ q_shown: null });
+          await boardHide(id);
         } else {
-          await writeLive({ q_shown: id });
+          await boardShow(id);
         }
         break;
       }
@@ -106,7 +182,10 @@ export async function POST(req: Request) {
         if (text === false) return bad(`답변은 ${ANSWER_MAX}자까지 써 주세요`);
         const { error } = await getServerSupabase()
           .from("live_questions")
-          .update({ answer: text, answered_at: text ? new Date().toISOString() : null })
+          .update({
+            answer: text,
+            answered_at: text ? new Date().toISOString() : null,
+          })
           .eq("id", id);
         if (error) {
           console.error("[api/admin/live q_answer]", error);
@@ -114,9 +193,12 @@ export async function POST(req: Request) {
         }
         break;
       }
-      case "q_unshow":
-        await writeLive({ q_shown: null });
+      case "q_unshow": {
+        // id가 있으면 그 질문만, 없으면 모두 내린다
+        const id = Number(b.id);
+        await boardHide(Number.isInteger(id) && id > 0 ? id : undefined);
         break;
+      }
       default:
         return bad("bad");
     }

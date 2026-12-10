@@ -268,3 +268,22 @@
   border-radius: 12px;
   background: #eef8f1;
 }
+
+.gameBox {
+  margin-bottom: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: #fff7e0;
+}
+
+.gameStart {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  white-space: nowrap;
+}
+
+.gameStart input {
+  width: 64px;
+}

@@ -7,7 +7,18 @@ import { formatCourseWhen, kstDateKey, TZ } from "@/lib/date";
 import { BOARD_ROOMS, NOTE_MAX, type RoomNotes } from "@/lib/room-notes";
 import { NOTICE_MAX } from "@/lib/course-notices";
 import { CAT_PLACES, HINT_MAX, catPlaceLabel, type CatGame } from "@/lib/cat";
-import { ANSWER_MAX, OX_MAX, TIMER_LABEL_MAX, timeLeft, timerVisible, type LiveQuestion, type LiveView } from "@/lib/live";
+import {
+  ANSWER_MAX,
+  BOARD_MAX,
+  GAME_MAX,
+  gameWinners,
+  OX_MAX,
+  TIMER_LABEL_MAX,
+  timeLeft,
+  timerVisible,
+  type LiveQuestion,
+  type LiveView,
+} from "@/lib/live";
 import { isIos, isStandalone, pushSupported, requestPushSubscription } from "@/lib/push-client";
 import styles from "./admin.module.css";
 
@@ -34,7 +45,12 @@ type View =
   | { name: "edit"; course: AdminCourse | null }
   | { name: "error" };
 
-const hmFmt = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false });
+const hmFmt = new Intl.DateTimeFormat("en-GB", {
+  timeZone: TZ,
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+});
 
 const EMPTY: CourseInput = {
   title: "",
@@ -228,13 +244,19 @@ function NoticeBox({ courseId, title, onLoggedOut }: { courseId: string; title: 
         body: JSON.stringify({ message }),
       });
       if (res.status === 401) return onLoggedOut();
-      const json = (await res.json().catch(() => ({}))) as { sent?: number; today?: number; error?: string };
+      const json = (await res.json().catch(() => ({}))) as {
+        sent?: number;
+        today?: number;
+        error?: string;
+      };
       if (!res.ok) throw new Error(json.error ?? String(res.status));
       setText("");
       setInfo((i) => (i ? { ...i, today: json.today ?? i.today + 1 } : i));
       setMsg(`${json.sent ?? 0}대에 보냈어요. 직원 교육 카드에도 📢로 보여요`);
     } catch (err) {
-      setMsg(err instanceof Error && err.message.length > 3 ? err.message : "보내지 못했어요. 잠시 뒤 다시 눌러 주세요");
+      setMsg(
+        err instanceof Error && err.message.length > 3 ? err.message : "보내지 못했어요. 잠시 뒤 다시 눌러 주세요",
+      );
     } finally {
       setBusy(false);
     }
@@ -264,7 +286,9 @@ function NoticeBox({ courseId, title, onLoggedOut }: { courseId: string; title: 
           {busy ? "보내는 중…" : "보내기"}
         </button>
       </div>
-      {info && info.today >= 2 ? <p className={styles.meta}>오늘 벌써 {info.today}번 보냈어요. 꼭 필요한 것만 보내 주세요</p> : null}
+      {info && info.today >= 2 ? (
+        <p className={styles.meta}>오늘 벌써 {info.today}번 보냈어요. 꼭 필요한 것만 보내 주세요</p>
+      ) : null}
       {msg ? <p className={styles.meta}>{msg}</p> : null}
       <button type="button" className="btn btnLight btnSmall" onClick={() => setOpen(false)}>
         닫기
@@ -281,6 +305,7 @@ function LiveHelper({ onLoggedOut }: { onLoggedOut: () => void }) {
   const [minutes, setMinutes] = useState("10");
   const [label, setLabel] = useState("");
   const [question, setQuestion] = useState("");
+  const [gameTotal, setGameTotal] = useState("5");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [now, setNow] = useState(0);
@@ -294,7 +319,11 @@ function LiveHelper({ onLoggedOut }: { onLoggedOut: () => void }) {
     try {
       const res = await fetch("/api/admin/live", { cache: "no-store" });
       if (res.status === 401) return onLoggedOut();
-      const json = (await res.json()) as { view?: LiveView; questions?: LiveQuestion[]; error?: string };
+      const json = (await res.json()) as {
+        view?: LiveView;
+        questions?: LiveQuestion[];
+        error?: string;
+      };
       if (!res.ok) throw new Error(json.error);
       apply(json);
     } catch (err) {
@@ -328,12 +357,18 @@ function LiveHelper({ onLoggedOut }: { onLoggedOut: () => void }) {
         onLoggedOut();
         return false;
       }
-      const json = (await res.json().catch(() => ({}))) as { view?: LiveView; questions?: LiveQuestion[]; error?: string };
+      const json = (await res.json().catch(() => ({}))) as {
+        view?: LiveView;
+        questions?: LiveQuestion[];
+        error?: string;
+      };
       if (!res.ok) throw new Error(json.error ?? "server");
       apply(json);
       return true;
     } catch (err) {
-      setMsg(err instanceof Error && err.message !== "server" ? err.message : "하지 못했어요. 잠시 뒤 다시 눌러 주세요");
+      setMsg(
+        err instanceof Error && err.message !== "server" ? err.message : "하지 못했어요. 잠시 뒤 다시 눌러 주세요",
+      );
       return false;
     } finally {
       setBusy(false);
@@ -344,12 +379,15 @@ function LiveHelper({ onLoggedOut }: { onLoggedOut: () => void }) {
   const left = view?.timer ? timeLeft(view.timer.endsAt, now) : null;
   const ox = view?.ox ?? null;
   const visible = list.filter((q) => !q.hidden);
+  const onBoard = new Set((view?.board ?? []).map((b) => b.id));
+  const game = view?.game ?? null;
 
   return (
     <article className={`bubble ${styles.card}`}>
       <h2 className={styles.cardTitle}>🎤 강의 도우미</h2>
       <p className={styles.meta}>
-        강의장 큰 화면(TV·노트북)에 <b>전광판</b>을 띄워 두고 쓰세요. 휴대폰 알림은 가지 않고, 직원 화면 위 작은 칩과 전광판에만 보여요.
+        강의장 큰 화면(TV·노트북)에 <b>전광판</b>을 띄워 두고 쓰세요. 휴대폰 알림은 가지 않고, 직원 화면 위 작은 칩과
+        전광판에만 보여요.
       </p>
       <a className="btn btnSmall" href="/board" target="_blank" rel="noopener">
         📺 전광판 열기 (새 창)
@@ -362,7 +400,12 @@ function LiveHelper({ onLoggedOut }: { onLoggedOut: () => void }) {
           <p className={styles.meta}>
             {view.timer.label} · {left ? `${left} 남았어요` : "끝났어요 (5분 동안 '돌아와 주세요'가 보여요)"}
           </p>
-          <button type="button" className="btn btnLight btnSmall" disabled={busy} onClick={() => act({ action: "timer_stop" })}>
+          <button
+            type="button"
+            className="btn btnLight btnSmall"
+            disabled={busy}
+            onClick={() => act({ action: "timer_stop" })}
+          >
             멈추기
           </button>
         </div>
@@ -397,7 +440,14 @@ function LiveHelper({ onLoggedOut }: { onLoggedOut: () => void }) {
             className="btn btnSmall"
             disabled={busy}
             onClick={async () => {
-              if (await act({ action: "timer_start", minutes: Number(minutes), label })) setLabel("");
+              if (
+                await act({
+                  action: "timer_start",
+                  minutes: Number(minutes),
+                  label,
+                })
+              )
+                setLabel("");
             }}
           >
             시작
@@ -406,6 +456,79 @@ function LiveHelper({ onLoggedOut }: { onLoggedOut: () => void }) {
       )}
 
       <h3 className={styles.liveTitle}>🅾️❌ OX 퀴즈</h3>
+      {game ? (
+        <div className={styles.gameBox}>
+          <p className={styles.meta}>
+            🏁{" "}
+            <b>OX 게임 {game.status === "done" ? "결과 발표함" : `진행 중 · ${game.current}/${game.total}번째 문제`}</b>{" "}
+            · 정답 공개 {game.revealed}개
+          </p>
+          {game.ranking.length ? (
+            <p className={styles.meta}>
+              순위:{" "}
+              {game.ranking
+                .slice(0, 10)
+                .map((r) => `${r.rank}등 ${r.nickname}(${r.score})`)
+                .join(" · ")}
+            </p>
+          ) : null}
+          {game.status === "done" ? (
+            <p className={styles.meta}>
+              🏆 {gameWinners(game).perfect ? "다 맞힌 사람" : "1등"}: {gameWinners(game).names.join(", ") || "없음"}
+            </p>
+          ) : null}
+          <div className={styles.liveButtons}>
+            {game.status === "playing" ? (
+              <button
+                type="button"
+                className="btn btnSmall"
+                disabled={busy}
+                onClick={() => act({ action: "game_end" }, "지금까지 점수로 결과를 발표할까요?")}
+              >
+                🏆 결과 발표
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className="btn btnLight btnSmall"
+              disabled={busy}
+              onClick={() => act({ action: "game_close" }, "게임을 닫을까요? 화면에서 점수와 결과가 사라져요")}
+            >
+              게임 닫기
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className={styles.liveRow}>
+          <p className={styles.meta}>여러 문제를 묶어 1등을 찾으려면 게임을 시작하세요</p>
+          <span className={styles.gameStart}>
+            <input
+              className={styles.input}
+              type="number"
+              min={1}
+              max={GAME_MAX}
+              inputMode="numeric"
+              aria-label="문제 수"
+              value={gameTotal}
+              onChange={(e) => setGameTotal(e.target.value)}
+            />
+            문제
+            <button
+              type="button"
+              className="btn btnSmall"
+              disabled={busy}
+              onClick={() =>
+                act(
+                  { action: "game_start", total: Number(gameTotal) },
+                  `${gameTotal}문제 OX 게임을 시작할까요? 지금부터 정답을 공개하는 문제가 점수에 들어가요`,
+                )
+              }
+            >
+              🏁 게임 시작
+            </button>
+          </span>
+        </div>
+      )}
       {ox ? (
         <>
           <p className={styles.meta}>
@@ -416,15 +539,30 @@ function LiveHelper({ onLoggedOut }: { onLoggedOut: () => void }) {
           <div className={styles.liveButtons}>
             {ox.status === "open" ? (
               <>
-                <button type="button" className="btn btnSmall" disabled={busy} onClick={() => act({ action: "ox_reveal", answer: true }, "정답을 O로 공개할까요?")}>
+                <button
+                  type="button"
+                  className="btn btnSmall"
+                  disabled={busy}
+                  onClick={() => act({ action: "ox_reveal", answer: true }, "정답을 O로 공개할까요?")}
+                >
                   정답 O
                 </button>
-                <button type="button" className="btn btnSmall" disabled={busy} onClick={() => act({ action: "ox_reveal", answer: false }, "정답을 X로 공개할까요?")}>
+                <button
+                  type="button"
+                  className="btn btnSmall"
+                  disabled={busy}
+                  onClick={() => act({ action: "ox_reveal", answer: false }, "정답을 X로 공개할까요?")}
+                >
                   정답 X
                 </button>
               </>
             ) : null}
-            <button type="button" className="btn btnLight btnSmall" disabled={busy} onClick={() => act({ action: "ox_stop" })}>
+            <button
+              type="button"
+              className="btn btnLight btnSmall"
+              disabled={busy}
+              onClick={() => act({ action: "ox_stop" })}
+            >
               {ox.status === "open" ? "문제 내리기" : "다음 문제 준비"}
             </button>
           </div>
@@ -467,13 +605,18 @@ function LiveHelper({ onLoggedOut }: { onLoggedOut: () => void }) {
           {view?.qOpen ? "그만 받기" : "질문 받기"}
         </button>
       </div>
-      {view?.shown ? (
+      {view?.board.length ? (
         <div className={styles.liveRow}>
           <p className={styles.meta}>
-            전광판에 띄운 질문: <b>{view.shown.text}</b>
+            전광판에 띄운 질문 <b>{view.board.length}개</b> (최대 {BOARD_MAX}개, 넘치면 먼저 띄운 것부터 내려가요)
           </p>
-          <button type="button" className="btn btnLight btnSmall" disabled={busy} onClick={() => act({ action: "q_unshow" })}>
-            내리기
+          <button
+            type="button"
+            className="btn btnLight btnSmall"
+            disabled={busy}
+            onClick={() => act({ action: "q_unshow" })}
+          >
+            모두 내리기
           </button>
         </div>
       ) : null}
@@ -482,18 +625,43 @@ function LiveHelper({ onLoggedOut }: { onLoggedOut: () => void }) {
       ) : (
         <ul className={styles.questions}>
           {visible.map((q) => (
-            <li key={q.id} className={view?.shown?.id === q.id ? styles.qShown : undefined}>
+            <li key={q.id} className={onBoard.has(q.id) ? styles.qShown : undefined}>
               <p className={styles.qText}>{q.text}</p>
               <p className={styles.qWho}>
                 {q.nickname ? `${q.nickname}님` : "별명 없음"} ·{" "}
-                {new Date(q.created_at).toLocaleTimeString("ko-KR", { timeZone: TZ, hour: "2-digit", minute: "2-digit" })}
+                {new Date(q.created_at).toLocaleTimeString("ko-KR", {
+                  timeZone: TZ,
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })}
               </p>
               <AnswerBox q={q} busy={busy} onSave={(text) => act({ action: "q_answer", id: q.id, text })} />
               <div className={styles.liveButtons}>
-                <button type="button" className="btn btnSmall" disabled={busy || view?.shown?.id === q.id} onClick={() => act({ action: "q_show", id: q.id })}>
-                  전광판에 띄우기
-                </button>
-                <button type="button" className="btn btnLight btnSmall" disabled={busy} onClick={() => act({ action: "q_hide", id: q.id }, "이 질문을 숨길까요? 목록과 전광판에서 사라져요")}>
+                {onBoard.has(q.id) ? (
+                  <button
+                    type="button"
+                    className="btn btnLight btnSmall"
+                    disabled={busy}
+                    onClick={() => act({ action: "q_unshow", id: q.id })}
+                  >
+                    📺 전광판에서 내리기
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn btnSmall"
+                    disabled={busy}
+                    onClick={() => act({ action: "q_show", id: q.id })}
+                  >
+                    📺 전광판에 띄우기
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn btnLight btnSmall"
+                  disabled={busy}
+                  onClick={() => act({ action: "q_hide", id: q.id }, "이 질문을 숨길까요? 목록과 전광판에서 사라져요")}
+                >
                   숨기기
                 </button>
               </div>
@@ -506,7 +674,15 @@ function LiveHelper({ onLoggedOut }: { onLoggedOut: () => void }) {
 }
 
 /** 질문 하나의 답변: 적고 [답변 달기]하면 모든 직원에게 공개된다 */
-function AnswerBox({ q, busy, onSave }: { q: LiveQuestion; busy: boolean; onSave: (text: string) => Promise<boolean> }) {
+function AnswerBox({
+  q,
+  busy,
+  onSave,
+}: {
+  q: LiveQuestion;
+  busy: boolean;
+  onSave: (text: string) => Promise<boolean>;
+}) {
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(q.answer ?? "");
   if (q.answer && !editing) {
@@ -571,7 +747,10 @@ function CatHunt({ onLoggedOut }: { onLoggedOut: () => void }) {
     try {
       const res = await fetch("/api/admin/cat", { cache: "no-store" });
       if (res.status === 401) return onLoggedOut();
-      const json = (await res.json()) as { game?: CatGame | null; error?: string };
+      const json = (await res.json()) as {
+        game?: CatGame | null;
+        error?: string;
+      };
       if (!res.ok) throw new Error(json.error);
       setGame(json.game ?? null);
     } catch (err) {
@@ -597,12 +776,17 @@ function CatHunt({ onLoggedOut }: { onLoggedOut: () => void }) {
         body: JSON.stringify(body),
       });
       if (res.status === 401) return onLoggedOut();
-      const json = (await res.json().catch(() => ({}))) as { game?: CatGame | null; error?: string };
+      const json = (await res.json().catch(() => ({}))) as {
+        game?: CatGame | null;
+        error?: string;
+      };
       if (!res.ok) throw new Error(json.error ?? "server");
       setGame(json.game ?? null);
       setHint("");
     } catch (err) {
-      setMsg(err instanceof Error && err.message !== "server" ? err.message : "하지 못했어요. 잠시 뒤 다시 눌러 주세요");
+      setMsg(
+        err instanceof Error && err.message !== "server" ? err.message : "하지 못했어요. 잠시 뒤 다시 눌러 주세요",
+      );
     } finally {
       setBusy(false);
     }
@@ -634,7 +818,9 @@ function CatHunt({ onLoggedOut }: { onLoggedOut: () => void }) {
               지난 판: <b>{game.winner}</b>님이 {catPlaceLabel(game.place)}에서 찾았어요 🎉
             </p>
           ) : null}
-          <p className={styles.meta}>시작하면 마을·건물 안에 있는 모두의 화면 위에 알림 띠가 떠요. 처음 찾은 사람의 별명이 모두에게 보여요.</p>
+          <p className={styles.meta}>
+            시작하면 마을·건물 안에 있는 모두의 화면 위에 알림 띠가 떠요. 처음 찾은 사람의 별명이 모두에게 보여요.
+          </p>
           <div className={styles.noteRow}>
             <label className={styles.noteLabel} htmlFor="cat-place">
               숨길 곳
@@ -757,12 +943,21 @@ function BoardNotes({ onLoggedOut }: { onLoggedOut: () => void }) {
       });
       if (res.status === 401) return onLoggedOut();
       const json = (await res.json().catch(() => ({}))) as { error?: string };
-      if (!res.ok) throw new Error(json.error && json.error !== "server" ? json.error : "저장하지 못했어요. 잠시 뒤 다시 눌러 주세요");
+      if (!res.ok)
+        throw new Error(
+          json.error && json.error !== "server" ? json.error : "저장하지 못했어요. 잠시 뒤 다시 눌러 주세요",
+        );
       const text = (drafts[space] ?? "").replace(/s+/g, " ").trim();
       setNotes((n) => ({ ...n, [space]: text }));
-      setMsg((m) => ({ ...m, [space]: text ? "칠판에 썼어요" : "칠판을 지웠어요" }));
+      setMsg((m) => ({
+        ...m,
+        [space]: text ? "칠판에 썼어요" : "칠판을 지웠어요",
+      }));
     } catch (err) {
-      setMsg((m) => ({ ...m, [space]: err instanceof Error ? err.message : "저장하지 못했어요" }));
+      setMsg((m) => ({
+        ...m,
+        [space]: err instanceof Error ? err.message : "저장하지 못했어요",
+      }));
     } finally {
       setBusy(null);
     }
@@ -771,7 +966,10 @@ function BoardNotes({ onLoggedOut }: { onLoggedOut: () => void }) {
   return (
     <article className={`bubble ${styles.card}`}>
       <h2 className={styles.cardTitle}>칠판 한마디</h2>
-      <p className={styles.meta}>회의실·교육장·강당 칠판에 보여요. 비우고 저장하면 지워져요. ({NOTE_MAX}자까지)</p>
+      <p className={styles.meta}>
+        회의실·교육장·강당 칠판에 보여요. 비우고 저장하면 지워져요. ({NOTE_MAX}
+        자까지)
+      </p>
       {notes === null ? <p className={styles.meta}>불러오고 있어요…</p> : null}
       {notes !== null
         ? BOARD_ROOMS.map((r) => (
@@ -827,7 +1025,10 @@ function Login({ onDone }: { onDone: () => void }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ password }),
       });
-      const json = (await res.json().catch(() => ({}))) as { left?: number; minutes?: number };
+      const json = (await res.json().catch(() => ({}))) as {
+        left?: number;
+        minutes?: number;
+      };
       if (res.ok) return onDone();
       if (res.status === 429) setError(`여러 번 틀려서 잠겼어요. ${json.minutes ?? 15}분 뒤에 다시 해 주세요`);
       else if (res.status === 401)
@@ -887,7 +1088,12 @@ function CourseForm({
   function setPlace(building: "hq" | "training", floor: number) {
     setV((cur) => {
       const auto = cur.room === "" || cur.room === floorRoom(cur.building, cur.floor);
-      return { ...cur, building, floor, room: auto ? floorRoom(building, floor) : cur.room };
+      return {
+        ...cur,
+        building,
+        floor,
+        room: auto ? floorRoom(building, floor) : cur.room,
+      };
     });
   }
 
@@ -903,7 +1109,10 @@ function CourseForm({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(v),
       });
-      const json = (await res.json().catch(() => ({}))) as { course?: AdminCourse; error?: string };
+      const json = (await res.json().catch(() => ({}))) as {
+        course?: AdminCourse;
+        error?: string;
+      };
       if (res.status === 401) return onLoggedOut();
       if (res.ok && json.course) return onSaved(json.course, course === null);
       setError(res.status === 400 && json.error ? json.error : "저장하지 못했어요. 잠시 뒤 다시 눌러 주세요");
@@ -947,7 +1156,11 @@ function CourseForm({
           </select>
         </Field>
         <Field label="층" required>
-          <select className={styles.input} value={v.floor} onChange={(e) => setPlace(v.building, Number(e.target.value))}>
+          <select
+            className={styles.input}
+            value={v.floor}
+            onChange={(e) => setPlace(v.building, Number(e.target.value))}
+          >
             {FLOORS[v.building].map((f) => (
               <option key={f.floor} value={f.floor}>
                 {f.floor}층 {f.name}
@@ -960,7 +1173,12 @@ function CourseForm({
         <input className={styles.input} value={v.room} maxLength={40} onChange={(e) => set("room", e.target.value)} />
       </Field>
       <Field label="교육 주제">
-        <input className={styles.input} value={v.topic} maxLength={100} onChange={(e) => set("topic", e.target.value)} />
+        <input
+          className={styles.input}
+          value={v.topic}
+          maxLength={100}
+          onChange={(e) => set("topic", e.target.value)}
+        />
       </Field>
       <Field label="사전 과제" help="제목에 '진단'이 들어가면 '진단 코드는 교육 코드와 같아요'가 보여요">
         <input
@@ -993,7 +1211,9 @@ function CourseForm({
       </Field>
 
       {codeWillChange ? (
-        <p className={styles.warn}>날짜를 바꾸면 교육 코드도 새 날짜로 바뀌어요. 이미 보낸 쪽지의 코드는 쓸 수 없게 돼요</p>
+        <p className={styles.warn}>
+          날짜를 바꾸면 교육 코드도 새 날짜로 바뀌어요. 이미 보낸 쪽지의 코드는 쓸 수 없게 돼요
+        </p>
       ) : null}
       {!course ? <p className={styles.help}>교육 코드는 저장하면 날짜(월일 4자리)로 자동으로 만들어져요</p> : null}
       {error ? (

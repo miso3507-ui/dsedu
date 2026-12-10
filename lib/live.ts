@@ -36,12 +36,67 @@ export type LiveView = {
   /** 질문 받는 중인지 */
   qOpen: boolean;
   /** 전광판에 띄운 질문 */
-  shown: { id: number; text: string; nickname: string | null; answer: string | null } | null;
+  board: {
+    id: number;
+    text: string;
+    nickname: string | null;
+    answer: string | null;
+  }[];
+  /** OX 게임: 여러 문제 점수 (게임 중이거나 결과 발표 뒤) */
+  game: OxGame | null;
   /** 답이 달려 모두에게 공개된 질문들 (최근 것부터) */
-  qa: { id: number; text: string; nickname: string | null; answer: string; answered_at: string }[];
+  qa: {
+    id: number;
+    text: string;
+    nickname: string | null;
+    answer: string;
+    answered_at: string;
+  }[];
 };
 
-export const EMPTY_LIVE: LiveView = { timer: null, ox: null, qOpen: false, shown: null, qa: [] };
+export type OxGame = {
+  status: "playing" | "done";
+  /** 낼 문제 수 */
+  total: number;
+  /** 정답을 공개한 문제 수 */
+  revealed: number;
+  /** 지금 몇 번째 문제인지 (문제가 떠 있으면 revealed+1) */
+  current: number;
+  /** 점수 순 (같은 점수는 같은 등수) */
+  ranking: { nickname: string; score: number; rank: number }[];
+};
+
+export const GAME_MAX = 30;
+/** 전광판에 한 번에 띄우는 질문 수 */
+export const BOARD_MAX = 4;
+/** 순위에 보여 주는 사람 수 상한 */
+export const RANKING_MAX = 60;
+
+export const EMPTY_LIVE: LiveView = {
+  timer: null,
+  ox: null,
+  qOpen: false,
+  board: [],
+  qa: [],
+  game: null,
+};
+
+/** 게임 결과: 다 맞힌 사람(있으면) 아니면 1등들 */
+export function gameWinners(g: OxGame) {
+  const perfect = g.revealed > 0 ? g.ranking.filter((r) => r.score === g.revealed) : [];
+  if (perfect.length)
+    return {
+      perfect: true,
+      names: perfect.map((r) => r.nickname),
+      score: g.revealed,
+    };
+  const top = g.ranking.filter((r) => r.rank === 1 && r.score > 0);
+  return {
+    perfect: false,
+    names: top.map((r) => r.nickname),
+    score: top[0]?.score ?? 0,
+  };
+}
 
 /** 관리자 화면에서 보는 질문 */
 export type LiveQuestion = {
