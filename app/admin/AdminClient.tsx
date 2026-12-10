@@ -297,6 +297,166 @@ function NoticeBox({ courseId, title, onLoggedOut }: { courseId: string; title: 
   );
 }
 
+type QuizItem = { q: string; a: boolean };
+const QUIZ_KEY = "dsd.admin.oxList";
+
+/** OX 문제를 미리 넣어 두고 [▶ 다음 문제]로 바로바로 낸다. 정답도 미리 정해 두어 한 번에 공개한다 */
+function QuizQueue({
+  quiz,
+  next,
+  ox,
+  busy,
+  game,
+  onChange,
+  onSend,
+  onReveal,
+  onGame,
+}: {
+  quiz: QuizItem[];
+  next: number;
+  ox: LiveView["ox"];
+  busy: boolean;
+  game: boolean;
+  onChange: (list: QuizItem[], next: number) => void;
+  onSend: (i: number) => void;
+  onReveal: (a: boolean) => void;
+  onGame: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [draftA, setDraftA] = useState(true);
+  const sentIdx = next - 1;
+  const current = sentIdx >= 0 && quiz[sentIdx] && ox?.question === quiz[sentIdx].q ? quiz[sentIdx] : null;
+  const add = () => {
+    const q = draft.replace(/\s+/g, " ").trim().slice(0, OX_MAX);
+    if (!q) return;
+    onChange([...quiz, { q, a: draftA }], next);
+    setDraft("");
+  };
+
+  return (
+    <div className={styles.quizBox}>
+      <div className={styles.liveRow}>
+        <p className={styles.meta}>
+          📝 <b>미리 넣은 문제 {quiz.length}개</b>
+          {quiz.length
+            ? ` · 다음은 ${Math.min(next + 1, quiz.length)}번${next >= quiz.length ? " (다 냈어요)" : ""}`
+            : ""}
+        </p>
+        <button type="button" className="btn btnLight btnSmall" onClick={() => setOpen((v) => !v)}>
+          {open ? "접기" : "문제 넣기·고치기"}
+        </button>
+      </div>
+
+      {open ? (
+        <>
+          <ol className={styles.quizList}>
+            {quiz.map((item, i) => (
+              <li key={i} className={i < next ? styles.quizDone : undefined}>
+                <span className={styles.quizText}>{item.q}</span>
+                <button
+                  type="button"
+                  className={`btn btnSmall ${item.a ? "" : "btnLight"}`}
+                  title="눌러서 정답 바꾸기"
+                  onClick={() =>
+                    onChange(
+                      quiz.map((x, j) => (j === i ? { ...x, a: !x.a } : x)),
+                      next,
+                    )
+                  }
+                >
+                  정답 {item.a ? "O" : "X"}
+                </button>
+                <button
+                  type="button"
+                  className="btn btnLight btnSmall"
+                  aria-label={`${i + 1}번 문제 지우기`}
+                  onClick={() =>
+                    onChange(
+                      quiz.filter((_, j) => j !== i),
+                      i < next ? next - 1 : next,
+                    )
+                  }
+                >
+                  ✕
+                </button>
+              </li>
+            ))}
+          </ol>
+          <div className={styles.quizAdd}>
+            <input
+              className={styles.input}
+              value={draft}
+              maxLength={OX_MAX}
+              placeholder="문제를 적고 정답을 골라 추가하세요"
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.nativeEvent.isComposing) add();
+              }}
+            />
+            <button
+              type="button"
+              className={`btn btnSmall ${draftA ? "" : "btnLight"}`}
+              onClick={() => setDraftA(true)}
+            >
+              O
+            </button>
+            <button
+              type="button"
+              className={`btn btnSmall ${draftA ? "btnLight" : ""}`}
+              onClick={() => setDraftA(false)}
+            >
+              X
+            </button>
+            <button type="button" className="btn btnSmall" disabled={!draft.trim()} onClick={add}>
+              추가
+            </button>
+          </div>
+          {quiz.length ? (
+            <div className={styles.liveButtons}>
+              <button type="button" className="btn btnLight btnSmall" onClick={() => onChange(quiz, 0)}>
+                1번부터 다시
+              </button>
+              <button
+                type="button"
+                className="btn btnLight btnSmall"
+                onClick={() => window.confirm("미리 넣은 문제를 모두 지울까요?") && onChange([], 0)}
+              >
+                모두 지우기
+              </button>
+            </div>
+          ) : null}
+        </>
+      ) : null}
+
+      {quiz.length ? (
+        <div className={styles.liveButtons}>
+          {!game && next === 0 && !ox ? (
+            <button type="button" className="btn btnSmall" disabled={busy} onClick={onGame}>
+              🏁 이 {quiz.length}문제로 게임 시작
+            </button>
+          ) : null}
+          {current && ox?.status === "open" ? (
+            <button type="button" className="btn btnSmall" disabled={busy} onClick={() => onReveal(current.a)}>
+              ✅ 정답 공개 ({current.a ? "O" : "X"})
+            </button>
+          ) : null}
+          {next < quiz.length && ox?.status !== "open" ? (
+            <button type="button" className="btn btnSmall" disabled={busy} onClick={() => onSend(next)}>
+              ▶ {next + 1}번 문제 내기
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+      {next < quiz.length && ox?.status !== "open" && quiz[next] ? (
+        <p className={styles.meta}>
+          다음: {quiz[next].q} (정답 {quiz[next].a ? "O" : "X"})
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 /** 숨은 고양이 찾기: 숨길 곳·힌트를 골라 시작하고, 찾은 사람을 본다 */
 /** 강의 도우미: 쉬는 시간 타이머 · OX 퀴즈 · 질문함 */
 function LiveHelper({ onLoggedOut }: { onLoggedOut: () => void }) {
@@ -306,6 +466,9 @@ function LiveHelper({ onLoggedOut }: { onLoggedOut: () => void }) {
   const [label, setLabel] = useState("");
   const [question, setQuestion] = useState("");
   const [gameTotal, setGameTotal] = useState("5");
+  // 미리 넣어 둔 OX 문제 (이 기기에만 저장) · 다음에 낼 번호
+  const [quiz, setQuiz] = useState<QuizItem[]>([]);
+  const [quizNext, setQuizNext] = useState(0);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [now, setNow] = useState(0);
@@ -330,6 +493,30 @@ function LiveHelper({ onLoggedOut }: { onLoggedOut: () => void }) {
       setMsg(err instanceof Error && err.message ? err.message : "불러오지 못했어요");
     }
   }, [onLoggedOut, apply]);
+
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(QUIZ_KEY) ?? "null") as { list?: QuizItem[]; next?: number } | null;
+      const list = Array.isArray(saved?.list)
+        ? saved.list.filter((x) => typeof x?.q === "string" && typeof x?.a === "boolean")
+        : [];
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setQuiz(list);
+      setQuizNext(typeof saved?.next === "number" ? saved.next : 0);
+    } catch {
+      // 처음이거나 망가진 값
+    }
+  }, []);
+
+  function saveQuiz(list: QuizItem[], next: number) {
+    setQuiz(list);
+    setQuizNext(next);
+    try {
+      localStorage.setItem(QUIZ_KEY, JSON.stringify({ list, next }));
+    } catch {
+      // 저장 못 해도 이번 화면에서는 쓴다
+    }
+  }
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -529,6 +716,24 @@ function LiveHelper({ onLoggedOut }: { onLoggedOut: () => void }) {
           </span>
         </div>
       )}
+      <QuizQueue
+        quiz={quiz}
+        next={quizNext}
+        ox={ox}
+        busy={busy}
+        game={!!game}
+        onChange={saveQuiz}
+        onSend={async (i) => {
+          if (await act({ action: "ox_start", question: quiz[i].q })) saveQuiz(quiz, i + 1);
+        }}
+        onReveal={(a) => act({ action: "ox_reveal", answer: a })}
+        onGame={() =>
+          act(
+            { action: "game_start", total: quiz.length },
+            `미리 넣은 ${quiz.length}문제로 OX 게임을 시작할까요?`,
+          ).then((ok) => ok && saveQuiz(quiz, 0))
+        }
+      />
       {ox ? (
         <>
           <p className={styles.meta}>

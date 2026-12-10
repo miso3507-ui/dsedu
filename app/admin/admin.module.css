@@ -276,6 +276,60 @@
   background: #fff7e0;
 }
 
+.quizBox {
+  margin-bottom: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: #eef7e8;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.quizList {
+  margin: 0;
+  padding-left: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.quizList li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.quizList li > button {
+  flex: none;
+  white-space: nowrap;
+}
+
+.quizText {
+  flex: 1;
+  min-width: 0;
+  word-break: keep-all;
+}
+
+.quizDone {
+  opacity: 0.5;
+}
+
+.quizAdd {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.quizAdd input {
+  flex: 1;
+  min-width: 0;
+}
+
+.quizAdd button {
+  flex: none;
+}
+
 .gameStart {
   display: flex;
   align-items: center;
