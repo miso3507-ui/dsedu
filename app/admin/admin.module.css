@@ -195,6 +195,7 @@
 
 .liveRow {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
@@ -305,6 +306,12 @@
   white-space: nowrap;
 }
 
+.quizList li > input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+}
+
 .quizText {
   flex: 1;
   min-width: 0;
@@ -332,6 +339,7 @@
 
 .gameStart {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   flex: none;
