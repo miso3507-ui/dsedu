@@ -16,7 +16,8 @@ import { useMe, type Me } from "@/components/useNickname";
 import { BUILDING_NAMES, FLOORS, findFloor, type BuildingId, type Floor, type RoomKind } from "@/lib/buildings";
 import type { PublicCourse } from "@/lib/courses";
 import { useSpace } from "@/lib/presence";
-import { getJoinedCourseIds, getNotifyState, getPretaskDone, setPretaskDone, STORAGE_EVENT } from "@/lib/storage";
+import { useRoomNotes } from "@/lib/useRoomNotes";
+import { getJoinedCourseIds, getNotifyState, getPretaskDone, setLastPlace, setPretaskDone, STORAGE_EVENT } from "@/lib/storage";
 import styles from "./place.module.css";
 
 type Props = { building: BuildingId };
@@ -24,6 +25,10 @@ type Props = { building: BuildingId };
 export default function PlaceClient({ building }: Props) {
   const me = useMe();
   const courses = useCourses();
+  // 마을로 돌아갈 때 이 건물 문 앞에서 시작하도록 기억한다
+  useEffect(() => {
+    setLastPlace(building);
+  }, [building]);
 
   if (!me) return <main className={styles.main} />;
   if (building === "home") return <HomePlace me={me} courses={courses} />;
@@ -210,6 +215,7 @@ function HallPlace({ me, building, courses }: { me: Me; building: "hq" | "traini
   }, [floorNo]);
   // 같은 층 사람들 (Realtime). 층을 고르기 전(로비)에는 아무 데도 들어가지 않는다
   const space = findFloor(building, floorNo) ? `${building}-${floorNo}` : null;
+  const notes = useRoomNotes();
   const { peers, bubbles, update, say } = useSpace(space, me);
   const onPose = useCallback((p: RoomPose) => update({ x: p.x, y: p.y, pose: p.pose }), [update]);
   useEffect(() => {
@@ -283,6 +289,7 @@ function HallPlace({ me, building, courses }: { me: Me; building: "hq" | "traini
       </nav>
       <RoomScene
         key={current.floor}
+        note={notes[`${building}-${current.floor}`]}
         kind={current.kind}
         label={`${name} ${current.floor}층 ${current.name}`}
         onOpen={setSheet}

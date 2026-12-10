@@ -5,7 +5,7 @@ export const TILE = 32;
 export const COLS = 16;
 export const ROWS = 26;
 
-export type Tile = "grass" | "path" | "flower" | "tree" | "water" | "building" | "bench";
+export type Tile = "grass" | "path" | "flower" | "tree" | "water" | "building" | "bench" | "hoop" | "goal";
 export type Point = { x: number; y: number };
 
 export type BuildingSpot = {
@@ -25,12 +25,27 @@ export const BUILDING_SPOTS: BuildingSpot[] = [
   { id: "home", x: 10, y: 18, w: 5, h: 4, door: { x: 12, y: 22 }, roof: 0x7cbf63, wall: 0xfff9ec },
 ];
 
+/** 연못 (가로 3칸 × 세로 4칸). 헤엄치면 이 가운데를 빙글빙글 돈다 */
+export const POND = { x: 10, y: 11, w: 3, h: 4 };
+export const POND_SWIM = { cx: (POND.x + POND.w / 2) * TILE, cy: (POND.y + POND.h / 2) * TILE, rx: 24, ry: 36 };
+
 /** 벤치: 벤치 칸(못 지나감)과 그 앞 앉으러 가는 칸 */
 export type Bench = { at: Point; seat: Point };
 export const BENCHES: Bench[] = [
   { at: { x: 5, y: 10 }, seat: { x: 5, y: 9 } }, // 본사 앞 길가
   { at: { x: 13, y: 12 }, seat: { x: 13, y: 11 } }, // 연못 옆
   { at: { x: 10, y: 16 }, seat: { x: 9, y: 16 } }, // My홈 가는 길
+];
+
+/**
+ * 연수원 앞 공터 (칸 단위). 왼쪽 위에 농구 골대, 오른쪽에 축구 골대가 있다.
+ * 골대 칸은 지나갈 수 없다. 공은 칸이 아니라 픽셀로 움직인다.
+ */
+export const PLAYGROUND = { x: 1, y: 17, w: 7, h: 7 };
+export const HOOP: Point = { x: 1, y: 18 };
+export const SOCCER_GOAL: Point[] = [
+  { x: 7, y: 21 },
+  { x: 7, y: 22 },
 ];
 
 const TREES: Point[] = [
@@ -67,7 +82,7 @@ function buildGrid(): Tile[][] {
   }
 
   // 연못
-  for (let y = 11; y <= 13; y++) for (let x = 10; x <= 12; x++) set(x, y, "water");
+  for (let y = POND.y; y < POND.y + POND.h; y++) for (let x = POND.x; x < POND.x + POND.w; x++) set(x, y, "water");
 
   // 길: 본사 문 → 아래로 내려가는 큰길, 연수원과 My홈으로 갈라지는 길
   vLine(8, 7, 23);
@@ -77,8 +92,12 @@ function buildGrid(): Tile[][] {
   vLine(12, 22, 23);
   hLine(9, 4, 12);
 
-  for (const p of TREES) if (grid[p.y][p.x] === "grass") set(p.x, p.y, "tree");
-  for (const p of FLOWERS) if (grid[p.y][p.x] === "grass") set(p.x, p.y, "flower");
+  const inPlayground = (p: Point) =>
+    p.x >= PLAYGROUND.x && p.x < PLAYGROUND.x + PLAYGROUND.w && p.y >= PLAYGROUND.y && p.y < PLAYGROUND.y + PLAYGROUND.h;
+  for (const p of TREES) if (grid[p.y][p.x] === "grass" && !inPlayground(p)) set(p.x, p.y, "tree");
+  for (const p of FLOWERS) if (grid[p.y][p.x] === "grass" && !inPlayground(p)) set(p.x, p.y, "flower");
+  set(HOOP.x, HOOP.y, "hoop");
+  for (const p of SOCCER_GOAL) set(p.x, p.y, "goal");
 
   for (const b of BENCHES) set(b.at.x, b.at.y, "bench");
 

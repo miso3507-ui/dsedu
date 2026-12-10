@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import ChatBar from "@/components/ChatBar";
 import { useMe } from "@/components/useNickname";
 import { isBuildingId, type BuildingId } from "@/lib/buildings";
-import { hasSeenIntro, markIntroSeen } from "@/lib/storage";
+import { getLastPlace, hasSeenIntro, markIntroSeen } from "@/lib/storage";
 import { useSpace } from "@/lib/presence";
 import { spotOf } from "@/lib/village-map";
 import type { VillageController } from "@/components/village/createGame";
@@ -26,9 +26,11 @@ export default function VillageClient() {
   const onPeerSay = useCallback((id: string, text: string) => gameRef.current?.sayPeer(id, text), []);
   const { peers, update, say } = useSpace("village", me, onPeerSay);
   const updateRef = useRef(update);
+  const sayRef = useRef(say);
   useEffect(() => {
     updateRef.current = update;
-  }, [update]);
+    sayRef.current = say;
+  }, [update, say]);
 
   useEffect(() => {
     gameRef.current?.setPeers(peers);
@@ -44,7 +46,8 @@ export default function VillageClient() {
     const from = params.get("from");
     const go = params.get("go");
     const floor = params.get("floor");
-    const startId: BuildingId = isBuildingId(from) ? from : "home";
+    const last = getLastPlace();
+    const startId: BuildingId = isBuildingId(from) ? from : isBuildingId(last) ? last : "home";
 
     (async () => {
       try {
@@ -58,6 +61,7 @@ export default function VillageClient() {
           fontFamily,
           start: spotOf(startId).door,
           onState: (s) => updateRef.current({ x: s.x, y: s.y, pose: s.pose, held: null }),
+          onShout: (text) => sayRef.current(text),
           // [교육 장소로 이동하기]로 왔으면 그 교육 층으로 바로 들어간다.
           onEnter: (id) =>
             router.push(id === go && floor && /^\d{1,2}$/.test(floor) ? `/place/${id}?floor=${floor}` : `/place/${id}`),

@@ -69,6 +69,26 @@ export function markEnteredNow() {
   }
 }
 
+/**
+ * 이번 방문에서 마지막으로 들어간 건물. 휴대폰 '뒤로 가기'처럼 ?from= 없이 마을로 와도
+ * 그 건물 문 앞에서 시작하게 한다. 앱을 닫으면 지워진다.
+ */
+export function getLastPlace(): string | null {
+  try {
+    return sessionStorage.getItem("dsd.lastPlace");
+  } catch {
+    return null;
+  }
+}
+
+export function setLastPlace(id: string) {
+  try {
+    sessionStorage.setItem("dsd.lastPlace", id);
+  } catch {
+    // 저장 공간을 못 쓰면 그냥 넘어간다
+  }
+}
+
 export function hasSeenIntro(): boolean {
   return read(KEYS.introSeen) === "1";
 }

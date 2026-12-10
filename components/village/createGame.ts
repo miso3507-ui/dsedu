@@ -8,7 +8,12 @@ import {
   BUILDING_SPOTS,
   COLS,
   GRID,
+  HOOP,
+  PLAYGROUND,
+  POND,
+  POND_SWIM,
   ROWS,
+  SOCCER_GOAL,
   TILE,
   benchAt,
   buildingAt,
@@ -28,6 +33,8 @@ export type VillageOptions = {
   onEnter: (id: BuildingId) => void;
   /** 내 위치·자세가 바뀔 때 (동료에게 알리기) */
   onState?: (s: { x: number; y: number; pose: "stand" | "sit" | "swim" }) => void;
+  /** 내 머리 위 말풍선을 같은 마을 사람들에게도 보낼 때 (공놀이 골인 등) */
+  onShout?: (text: string) => void;
   /** 전광판: 내 캐릭터 없이 마을 전체를 한 화면에 보여 주고, 눌러도 아무 일도 없다 */
   viewer?: boolean;
 };
@@ -81,6 +88,32 @@ function spread(id: string) {
 
 const center = (p: Point) => ({ x: p.x * TILE + TILE / 2, y: p.y * TILE + TILE / 2 });
 
+// 연수원 앞 공터 (픽셀). 공은 이 안에서만 굴러간다
+const FIELD = {
+  left: PLAYGROUND.x * TILE + 8,
+  right: SOCCER_GOAL[0].x * TILE - 6,
+  top: PLAYGROUND.y * TILE + 8,
+  bottom: (PLAYGROUND.y + PLAYGROUND.h) * TILE - 6,
+};
+/** 축구 골대 입구 (왼쪽을 보고 서 있다) */
+const GOAL_MOUTH = {
+  x: SOCCER_GOAL[0].x * TILE + 4,
+  top: SOCCER_GOAL[0].y * TILE + 6,
+  bottom: (SOCCER_GOAL[SOCCER_GOAL.length - 1].y + 1) * TILE - 6,
+};
+/** 농구 골대 림 (기둥 칸 위, 오른쪽으로 나와 있다) */
+const RIM = { x: HOOP.x * TILE + TILE / 2 + 16, y: HOOP.y * TILE + TILE / 2 - 36 };
+const SOCCER_HOME = { x: (PLAYGROUND.x + 3.5) * TILE, y: (PLAYGROUND.y + 5) * TILE };
+const BASKET_HOME = { x: (PLAYGROUND.x + 2.5) * TILE, y: (PLAYGROUND.y + 1.4) * TILE };
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+/** 축구공을 가장 세게 찼을 때 굴러가는 거리 (px) */
+const KICK_MAX = 220;
+/** 농구공: 손가락으로 민 길이의 몇 배만큼 날아가나 */
+const THROW_SCALE = 1.5;
+/** 공을 눌렀나 (손가락이라 조금 넉넉하게) */
+const near = (o: Phaser.GameObjects.Container | undefined, x: number, y: number) =>
+  !!o && o.visible && Phaser.Math.Distance.Between(o.x, o.y, x, y) < 24;
+
 class VillageScene extends Phaser.Scene {
   private opts: VillageOptions;
   private player!: Phaser.GameObjects.Container;
@@ -115,6 +148,11 @@ class VillageScene extends Phaser.Scene {
     this.drawBuildings();
     this.drawTrees();
     this.drawBenches();
+    this.drawPlayground();
+    if (!this.opts.viewer) {
+      this.soccer = this.makeBall("soccer", SOCCER_HOME.x, SOCCER_HOME.y);
+      this.basket = this.makeBall("basket", BASKET_HOME.x, BASKET_HOME.y);
+    }
 
     this.marker = this.add.graphics().setDepth(1);
     this.trail = this.add.graphics().setDepth(1);
@@ -151,7 +189,12 @@ class VillageScene extends Phaser.Scene {
     cam.startFollow(this.player, true, 0.15, 0.15);
     cam.centerOn(pos.x, pos.y);
 
+    // 누르기: 걷기·앉기·들어가기. 밀기(끌었다 놓기): 축구공 차기, 들고 있는 농구공 던지기
+    this.aimG = this.add.graphics().setDepth(100001);
+    this.input.on("pointerdown", (p: Phaser.Input.Pointer) => this.aimStart(p));
+    this.input.on("pointermove", (p: Phaser.Input.Pointer) => this.aimMove(p));
     this.input.on("pointerup", (p: Phaser.Input.Pointer) => {
+      if (this.aimEnd(p)) return;
       if (p.getDistance() > 12) return; // 끌기는 무시
       this.handleTap(p.worldX, p.worldY);
     });
@@ -191,6 +234,11 @@ class VillageScene extends Phaser.Scene {
   }
 
   update() {
+    if (this.holding && this.basket) {
+      const sprite = this.player.list[0] as Phaser.GameObjects.Image;
+      this.basket.setPosition(this.player.x + (sprite.flipX ? -13 : 13), this.player.y - 14);
+      this.basket.setDepth(this.player.depth + 1);
+    }
     if (!this.opts.viewer || !this.following) return;
     const cam = this.cameras.main;
     let x = (COLS * TILE) / 2;
@@ -271,7 +319,7 @@ class VillageScene extends Phaser.Scene {
       }
     }
     // 연못은 한 덩어리로 둥글게
-    const water = { x: 10, y: 11, w: 3, h: 3 };
+    const water = POND;
     g.fillStyle(COLORS.waterEdge, 1);
     g.fillRoundedRect(water.x * TILE, water.y * TILE, water.w * TILE, water.h * TILE, 30);
     g.fillStyle(COLORS.water, 1);
@@ -358,7 +406,7 @@ class VillageScene extends Phaser.Scene {
   private static POND_EDGES: Point[] = [
     { x: 9, y: 12 },
     { x: 11, y: 10 },
-    { x: 11, y: 14 },
+    { x: 11, y: 15 },
   ];
 
   swim() {
@@ -376,7 +424,7 @@ class VillageScene extends Phaser.Scene {
   }
 
   private startSwim() {
-    const pond = { cx: 11 * TILE + TILE / 2, cy: 12 * TILE + TILE / 2 };
+    const pond = POND_SWIM;
     const sprite = this.player.list[0] as Phaser.GameObjects.Image;
     // 물 위로 윗몸만 보이게 자르고, 물결을 그린다
     sprite.setCrop(0, 0, 80, 58);
@@ -396,8 +444,8 @@ class VillageScene extends Phaser.Scene {
       repeat: -1,
       onUpdate: (tw) => {
         const a = Phaser.Math.DegToRad(tw.getValue() ?? 0);
-        const x = pond.cx + Math.cos(a) * 22;
-        const y = pond.cy + Math.sin(a) * 18;
+        const x = pond.cx + Math.cos(a) * pond.rx;
+        const y = pond.cy + Math.sin(a) * pond.ry;
         sprite.setFlipX(x < lastX);
         lastX = x;
         this.player.setPosition(x, y);
@@ -432,6 +480,382 @@ class VillageScene extends Phaser.Scene {
     this.player.setDepth(c.y);
     this.report();
   }
+
+  // ── 연수원 앞 공터: 축구공은 발로 차고, 농구공은 주워서 골대에 던진다 ──
+  // 공은 각자 화면에서 움직인다. 골인하면 말풍선은 같은 마을 사람들에게도 보인다.
+  private soccer?: Phaser.GameObjects.Container;
+  private basket?: Phaser.GameObjects.Container;
+  private goalNet?: Phaser.GameObjects.Graphics;
+  /** 농구공을 들고 있다 */
+  private holding = false;
+  /** 공이 날아가는 중 (그동안은 다시 차거나 던지지 않는다) */
+  private ballBusy = false;
+  private pendingBall: "soccer" | "basket" | null = null;
+  private shotHintShown = false;
+
+  private drawPlayground() {
+    const P = PLAYGROUND;
+    const x = P.x * TILE + 4;
+    const y = P.y * TILE + 4;
+    const w = P.w * TILE - 8;
+    const h = P.h * TILE - 8;
+    const g = this.add.graphics().setDepth(0.5);
+    g.fillStyle(0xb6de92, 1);
+    g.fillRoundedRect(x, y, w, h, 14);
+    g.lineStyle(3, 0xffffff, 0.85);
+    g.strokeRoundedRect(x + 6, y + 6, w - 12, h - 12, 10);
+    const mx = x + w / 2;
+    g.lineBetween(mx, y + 6, mx, y + h - 6);
+    g.strokeCircle(SOCCER_HOME.x, SOCCER_HOME.y, 20);
+    // 농구 골대 앞 반원, 축구 골대 앞 상자
+    const hc = center(HOOP);
+    g.beginPath();
+    g.arc(hc.x, hc.y, 50, -Math.PI / 2, Math.PI / 2);
+    g.strokePath();
+    const gx = SOCCER_GOAL[0].x * TILE;
+    const gy = SOCCER_GOAL[0].y * TILE;
+    const gh = SOCCER_GOAL.length * TILE;
+    g.strokeRect(gx - 30, gy - 10, 30, gh + 20);
+
+    // 농구 골대: 기둥, 백보드, 주황 림과 그물
+    const hoop = this.add.graphics().setDepth(hc.y + 12);
+    hoop.fillStyle(0x000000, 0.12);
+    hoop.fillEllipse(hc.x, hc.y + 12, 22, 6);
+    hoop.fillStyle(0x7d8794, 1);
+    hoop.fillRoundedRect(hc.x - 3, hc.y - 44, 6, 56, 3);
+    hoop.fillStyle(0xffffff, 1);
+    hoop.fillRoundedRect(hc.x - 6, hc.y - 64, 30, 22, 4);
+    hoop.lineStyle(2, 0x7d8794, 1);
+    hoop.strokeRoundedRect(hc.x - 6, hc.y - 64, 30, 22, 4);
+    hoop.lineStyle(2, 0xe8604c, 1);
+    hoop.strokeRect(hc.x + 3, hc.y - 56, 12, 9);
+    hoop.lineStyle(1.5, 0xffffff, 0.9);
+    for (let i = -6; i <= 6; i += 4) hoop.lineBetween(RIM.x + i, RIM.y, RIM.x + i * 0.6, RIM.y + 12);
+    hoop.lineStyle(3, 0xf08a3c, 1);
+    hoop.strokeEllipse(RIM.x, RIM.y, 20, 6);
+
+    // 축구 골대: 흰 틀과 그물 (왼쪽을 본다)
+    const net = this.add.graphics().setDepth(gy + gh);
+    net.fillStyle(0xffffff, 0.3);
+    net.fillRect(gx + 6, gy + 2, 20, gh - 4);
+    net.lineStyle(1, 0xffffff, 0.8);
+    for (let i = 6; i < gh - 2; i += 7) net.lineBetween(gx + 6, gy + i, gx + 26, gy + i);
+    for (let i = 10; i < 26; i += 6) net.lineBetween(gx + i, gy + 2, gx + i, gy + gh - 2);
+    net.lineStyle(4, 0xffffff, 1);
+    net.lineBetween(gx + 4, gy + 2, gx + 4, gy + gh - 2);
+    net.lineBetween(gx + 4, gy + 2, gx + 26, gy + 2);
+    net.lineBetween(gx + 4, gy + gh - 2, gx + 26, gy + gh - 2);
+    this.goalNet = net;
+  }
+
+  private makeBall(kind: "soccer" | "basket", x: number, y: number) {
+    const shadow = this.add.ellipse(0, 7, 15, 5, 0x000000, 0.15);
+    const g = this.add.graphics();
+    if (kind === "soccer") {
+      g.fillStyle(0xffffff, 1);
+      g.fillCircle(0, 0, 7.5);
+      g.lineStyle(1.5, 0x4a3f35, 1);
+      g.strokeCircle(0, 0, 7.5);
+      g.fillStyle(0x4a3f35, 1);
+      g.fillCircle(0, 0, 2.6);
+      for (const [dx, dy] of [[-4.6, -3.2], [4.6, -3.2], [-3, 5], [3, 5]]) g.fillCircle(dx, dy, 1.6);
+    } else {
+      g.fillStyle(0xf08a3c, 1);
+      g.fillCircle(0, 0, 7.5);
+      g.lineStyle(1.3, 0x8a4a1c, 1);
+      g.strokeCircle(0, 0, 7.5);
+      g.lineBetween(-7.5, 0, 7.5, 0);
+      g.lineBetween(0, -7.5, 0, 7.5);
+    }
+    return this.add.container(x, y, [shadow, g]).setDepth(y);
+  }
+
+  /** 공 쪽으로 걸어간다. 축구공은 한 칸 앞에서 멈춰 걸어온 방향으로 찬다 */
+  private goToBall(kind: "soccer" | "basket") {
+    const ball = kind === "soccer" ? this.soccer : this.basket;
+    if (!ball) return;
+    this.pendingTarget = null;
+    this.pendingSit = null;
+    const bt = { x: Math.floor(ball.x / TILE), y: Math.floor(ball.y / TILE) };
+    const goal = isWalkable(bt) ? bt : nearestWalkable(bt);
+    if (!goal) return;
+    const path = findPath(this.tile, goal);
+    if (!path) return;
+    let target = goal;
+    if (kind === "soccer" && path.length > 0) target = path.length > 1 ? path[path.length - 2] : this.tile;
+    this.pendingBall = kind;
+    this.walkTo(target);
+  }
+
+  // ── 밀어서 겨누기: 축구공을 밀면 그 방향·세기로 차고, 농구공을 든 채로 밀면 그 방향·세기로 던진다 ──
+  private aimG?: Phaser.GameObjects.Graphics;
+  private aim: { kind: "soccer" | "basket"; x: number; y: number } | null = null;
+  /** 멀리서 축구공을 밀었을 때, 공까지 걸어가서 찰 방향·세기 */
+  private pendingKick: { x: number; y: number } | null = null;
+  private kickHintShown = false;
+
+  private aimStart(p: Phaser.Input.Pointer) {
+    this.aim = null;
+    if (this.ballBusy) return;
+    if (near(this.soccer, p.worldX, p.worldY)) this.aim = { kind: "soccer", x: p.worldX, y: p.worldY };
+    else if (this.holding) this.aim = { kind: "basket", x: p.worldX, y: p.worldY };
+  }
+
+  private aimMove(p: Phaser.Input.Pointer) {
+    const g = this.aimG;
+    if (!this.aim || !p.isDown || !g) return;
+    g.clear();
+    const vx = p.worldX - this.aim.x;
+    const vy = p.worldY - this.aim.y;
+    const len = Math.hypot(vx, vy);
+    if (len < 12) return;
+    const from = this.aim.kind === "soccer" ? this.soccer! : this.basket!;
+    // 화살표 길이 = 세기 (농구는 정확히 어디 떨어질지는 안 보여 준다)
+    const k = this.aim.kind === "soccer" ? Math.min(len * 1.4, KICK_MAX) / len : 0.6;
+    const ex = from.x + vx * k;
+    const ey = from.y + vy * k;
+    const power = Math.min(1, len / (this.aim.kind === "soccer" ? KICK_MAX / 1.4 : 140));
+    const color = power > 0.8 ? 0xe8604c : power > 0.45 ? 0xf6a623 : 0xffffff;
+    g.lineStyle(5, color, 0.9);
+    g.lineBetween(from.x, from.y, ex, ey);
+    const a = Math.atan2(vy, vx);
+    g.fillStyle(color, 0.9);
+    g.fillTriangle(
+      ex + Math.cos(a) * 10,
+      ey + Math.sin(a) * 10,
+      ex + Math.cos(a + 2.4) * 9,
+      ey + Math.sin(a + 2.4) * 9,
+      ex + Math.cos(a - 2.4) * 9,
+      ey + Math.sin(a - 2.4) * 9,
+    );
+  }
+
+  /** 밀기를 끝냈으면 true (누르기로 처리하지 않는다) */
+  private aimEnd(p: Phaser.Input.Pointer): boolean {
+    const aim = this.aim;
+    this.aim = null;
+    this.aimG?.clear();
+    if (!aim) return false;
+    const v = { x: p.worldX - aim.x, y: p.worldY - aim.y };
+    if (Math.hypot(v.x, v.y) < 12) return false;
+    if (aim.kind === "basket") {
+      this.throwBasket(v);
+      return true;
+    }
+    const b = this.soccer!;
+    this.standUp();
+    if (Phaser.Math.Distance.Between(b.x, b.y, this.player.x, this.player.y) <= TILE * 1.9) {
+      this.walking?.stop();
+      this.walking = null;
+      this.trail.clear();
+      this.kickSoccer(v);
+    } else {
+      this.pendingKick = v;
+      this.goToBall("soccer");
+    }
+    return true;
+  }
+
+  /** aim이 있으면 그 방향·세기로, 없으면 걸어온 방향으로 찬다 */
+  private kickSoccer(aim?: { x: number; y: number }) {
+    const b = this.soccer;
+    if (!b || this.ballBusy) return;
+    let dx = aim ? aim.x : b.x - this.player.x;
+    let dy = aim ? aim.y : b.y - this.player.y;
+    const gap = Phaser.Math.Distance.Between(b.x, b.y, this.player.x, this.player.y);
+    if (gap > TILE * 1.9) return;
+    if (Math.hypot(dx, dy) < 4) {
+      dx = 1;
+      dy = 0;
+    }
+    const len = Math.hypot(dx, dy);
+    const dist = aim ? clamp(len * 1.4, 40, KICK_MAX) : 110;
+    dx /= len;
+    dy /= len;
+    if (!aim && !this.kickHintShown) {
+      this.kickHintShown = true;
+      this.time.delayedCall(800, () => this.greet("공을 손가락으로 밀면 그쪽으로 차요"));
+    }
+    const sprite = this.player.list[0] as Phaser.GameObjects.Image;
+    if (Math.abs(dx) > 0.2) sprite.setFlipX(dx < 0);
+    // 발로 차는 몸짓
+    this.tweens.add({ targets: sprite, x: { from: 0, to: dx * 6 }, angle: { from: 0, to: dx * 8 }, duration: 90, yoyo: true });
+
+    let ex = b.x + dx * dist;
+    let ey = b.y + dy * dist;
+    let scored = false;
+    if (dx > 0 && ex >= GOAL_MOUTH.x) {
+      const t = (GOAL_MOUTH.x - b.x) / dx;
+      const yAt = b.y + dy * t;
+      if (t >= 0 && yAt > GOAL_MOUTH.top && yAt < GOAL_MOUTH.bottom) {
+        scored = true;
+        ex = GOAL_MOUTH.x + 14;
+        ey = yAt;
+      }
+    }
+    if (!scored) {
+      // 공터 끝에 닿으면 튕겨 나온다
+      if (ex < FIELD.left) ex = 2 * FIELD.left - ex;
+      if (ex > FIELD.right) ex = 2 * FIELD.right - ex;
+      if (ey < FIELD.top) ey = 2 * FIELD.top - ey;
+      if (ey > FIELD.bottom) ey = 2 * FIELD.bottom - ey;
+      ex = clamp(ex, FIELD.left, FIELD.right);
+      ey = clamp(ey, FIELD.top, FIELD.bottom);
+    }
+    this.ballBusy = true;
+    const look = b.list[1] as Phaser.GameObjects.Graphics;
+    this.tweens.add({ targets: look, angle: look.angle + (dx >= 0 ? 1 : -1) * 600, duration: 700, ease: "Cubic.Out" });
+    this.tweens.add({
+      targets: b,
+      x: ex,
+      y: ey,
+      duration: scored ? 500 : 700,
+      ease: "Cubic.Out",
+      onUpdate: () => b.setDepth(b.y),
+      onComplete: () => {
+        if (!scored) {
+          this.ballBusy = false;
+          return;
+        }
+        this.cheer("골인! ⚽");
+        if (this.goalNet) this.tweens.add({ targets: this.goalNet, alpha: { from: 0.35, to: 1 }, duration: 120, yoyo: true, repeat: 3 });
+        // 잠깐 뒤 공을 가운데에 다시 놓는다
+        this.time.delayedCall(1300, () => this.resetBall(b, SOCCER_HOME));
+      },
+    });
+  }
+
+  private resetBall(b: Phaser.GameObjects.Container, home: { x: number; y: number }) {
+    this.tweens.add({
+      targets: b,
+      alpha: 0,
+      duration: 200,
+      onComplete: () => {
+        b.setPosition(home.x, home.y).setDepth(home.y);
+        this.tweens.add({ targets: b, alpha: 1, duration: 250 });
+        this.ballBusy = false;
+      },
+    });
+  }
+
+  private pickBasket() {
+    const b = this.basket;
+    if (!b || this.ballBusy) return;
+    if (Phaser.Math.Distance.Between(b.x, b.y, this.player.x, this.player.y) > TILE * 1.6) return;
+    this.holding = true;
+    (b.list[0] as Phaser.GameObjects.Ellipse).setVisible(false);
+    if (!this.shotHintShown) {
+      this.shotHintShown = true;
+      this.greet("골대 쪽으로 손가락을 밀어 던져요");
+    }
+  }
+
+  /** 들고 있는 농구공을 발밑에 내려놓는다 (공터 밖이면 공터에 다시 놓는다) */
+  private dropBasket() {
+    const b = this.basket;
+    if (!b || !this.holding) return;
+    this.holding = false;
+    (b.list[0] as Phaser.GameObjects.Ellipse).setVisible(true);
+    const inField =
+      this.player.x >= FIELD.left && this.player.x <= FIELD.right && this.player.y >= FIELD.top && this.player.y <= FIELD.bottom;
+    const at = inField ? { x: this.player.x + 12, y: this.player.y + 4 } : BASKET_HOME;
+    b.setPosition(at.x, at.y).setDepth(at.y);
+  }
+
+  /** 골대를 눌렀을 때: 던지는 방법 안내 */
+  private shoot() {
+    this.greet(this.holding ? "골대 쪽으로 손가락을 밀어 던져요" : "먼저 농구공을 주워 보세요");
+  }
+
+  /**
+   * 들고 있는 농구공을 민 방향·세기(v, 화면에서 민 길이)로 던진다.
+   * 떨어지는 곳이 림에 가까우면 골인, 조금 빗나가면 림에 맞고 튕긴다.
+   */
+  private throwBasket(v: { x: number; y: number }) {
+    const b = this.basket;
+    if (!b || !this.holding || this.ballBusy) return;
+    this.walking?.stop();
+    this.walking = null;
+    this.trail.clear();
+    this.pendingTarget = null;
+    this.holding = false;
+    this.ballBusy = true;
+
+    const sprite = this.player.list[0] as Phaser.GameObjects.Image;
+    if (Math.abs(v.x) > 4) sprite.setFlipX(v.x < 0);
+    this.tweens.add({ targets: sprite, y: { from: 0, to: -6 }, duration: 120, yoyo: true });
+
+    const sx = b.x;
+    const sy = b.y - 6;
+    const tx = sx + v.x * THROW_SCALE;
+    const ty = sy + v.y * THROW_SCALE;
+    const miss = Phaser.Math.Distance.Between(tx, ty, RIM.x, RIM.y);
+    const made = miss < 12 || (miss < 24 && Math.random() < 0.4);
+    const rim = !made && miss < 30;
+    // 골인이면 림 한가운데로, 아니면 민 곳으로 날아간다
+    const ex = made ? RIM.x : tx;
+    const ey = made ? RIM.y - 2 : ty;
+    const len = Math.hypot(ex - sx, ey - sy);
+    const peak = 30 + len * 0.35;
+    this.tweens.addCounter({
+      from: 0,
+      to: 1,
+      duration: 450 + len * 2,
+      onUpdate: (tw) => {
+        const t = tw.getValue() ?? 0;
+        b.setPosition(sx + (ex - sx) * t, sy + (ey - sy) * t - Math.sin(Math.PI * t) * peak);
+        b.setDepth(100000);
+      },
+      onComplete: () => {
+        if (made) {
+          this.cheer("골인! 🏀");
+          // 그물을 지나 떨어진다
+          this.tweens.add({
+            targets: b,
+            y: RIM.y + 14,
+            duration: 160,
+            onComplete: () => this.bounceDown(b, { x: RIM.x + 14, y: RIM.y + 48 }),
+          });
+          return;
+        }
+        if (rim) {
+          this.greet("아깝다! 림에 맞았어요");
+          this.bounceDown(b, { x: RIM.x + Phaser.Math.Between(30, 80), y: RIM.y + 40 + Phaser.Math.Between(0, 40) });
+          return;
+        }
+        // 너무 짧거나 길면 세기를, 옆으로 빗나가면 방향을 알려 준다
+        const tooShort = Phaser.Math.Distance.Between(sx, sy, tx, ty) < Phaser.Math.Distance.Between(sx, sy, RIM.x, RIM.y) - 20;
+        const tooLong = Phaser.Math.Distance.Between(sx, sy, tx, ty) > Phaser.Math.Distance.Between(sx, sy, RIM.x, RIM.y) + 20;
+        this.greet(tooShort ? "조금 더 세게!" : tooLong ? "조금 더 살살!" : "방향이 빗나갔어요");
+        this.bounceDown(b, { x: tx, y: ty + 30 });
+      },
+    });
+  }
+
+  /** 공이 땅으로 통통 떨어진다 */
+  private bounceDown(b: Phaser.GameObjects.Container, to: { x: number; y: number }) {
+    const x = clamp(to.x, FIELD.left + 30, FIELD.right);
+    const y = clamp(to.y, FIELD.top, FIELD.bottom);
+    this.tweens.add({ targets: b, x, duration: 600, ease: "Linear" });
+    this.tweens.add({
+      targets: b,
+      y,
+      duration: 600,
+      ease: "Bounce.Out",
+      onComplete: () => {
+        b.setDepth(b.y);
+        (b.list[0] as Phaser.GameObjects.Ellipse).setVisible(true);
+        this.ballBusy = false;
+      },
+    });
+  }
+
+  /** 내 머리 위 말풍선 + 같은 마을 사람들에게도 */
+  private cheer(text: string) {
+    this.greet(text);
+    this.opts.onShout?.(text);
+  }
+
 
   /** 건물 그림 (가로 보기에서는 지붕이 위로 오게 돌려 세운다) */
   private buildingObjs: Phaser.GameObjects.Container[] = [];
@@ -534,8 +958,27 @@ class VillageScene extends Phaser.Scene {
 
   private handleTap(wx: number, wy: number) {
     const tile = { x: Math.floor(wx / TILE), y: Math.floor(wy / TILE) };
+    this.pendingBall = null;
+    this.pendingKick = null;
+    // 공터: 축구공을 누르면 가서 차고, 농구공을 누르면 주우러 가고, 골대를 누르면 던진다
+    if (!this.ballBusy && near(this.soccer, wx, wy)) {
+      this.standUp();
+      this.goToBall("soccer");
+      return;
+    }
+    if (!this.holding && !this.ballBusy && near(this.basket, wx, wy)) {
+      this.standUp();
+      this.goToBall("basket");
+      return;
+    }
+    if (GRID[tile.y]?.[tile.x] === "hoop" || Phaser.Math.Distance.Between(wx, wy, RIM.x, RIM.y) < 26) {
+      this.standUp();
+      this.shoot();
+      return;
+    }
     // 연못을 누르면 수영. 이미 헤엄치는 중이면 그대로 둔다
     if (GRID[tile.y]?.[tile.x] === "water") {
+      this.dropBasket();
       if (!this.swimTween) this.swim();
       return;
     }
@@ -543,6 +986,7 @@ class VillageScene extends Phaser.Scene {
     this.pendingSit = null;
     const bench = benchAt(tile);
     if (bench) {
+      this.dropBasket();
       if (this.benchTaken(bench)) {
         this.greet("이미 다른 분이 앉아 있어요");
         return;
@@ -566,6 +1010,8 @@ class VillageScene extends Phaser.Scene {
   walkToBuilding(id: BuildingId) {
     this.standUp();
     this.pendingSit = null;
+    this.pendingBall = null;
+    this.dropBasket();
     const door = spotOf(id).door;
     this.pendingTarget = id;
     if (door.x === this.tile.x && door.y === this.tile.y) {
@@ -656,6 +1102,12 @@ class VillageScene extends Phaser.Scene {
       this.pendingSwim = false;
       this.startSwim();
     }
+    const ball = this.pendingBall;
+    this.pendingBall = null;
+    const kick = this.pendingKick;
+    this.pendingKick = null;
+    if (ball === "soccer") this.kickSoccer(kick ?? undefined);
+    else if (ball === "basket") this.pickBasket();
     if (id) this.opts.onEnter(id);
   }
 
@@ -726,7 +1178,7 @@ class VillageScene extends Phaser.Scene {
     if (p.pose === "swim") {
       if (peer.swim) return;
       // 헤엄은 각자 화면에서 연못을 빙글빙글 도는 것으로 보인다
-      const pond = { cx: 11 * TILE + TILE / 2, cy: 12 * TILE + TILE / 2 };
+      const pond = POND_SWIM;
       peer.sprite.setCrop(0, 0, 80, 58).setY(10);
       peer.ripple = this.add.graphics();
       peer.ripple.fillStyle(0xffffff, 0.7);
@@ -743,7 +1195,7 @@ class VillageScene extends Phaser.Scene {
         repeat: -1,
         onUpdate: (tw) => {
           const a = Phaser.Math.DegToRad(tw.getValue() ?? 0);
-          peer.c.setPosition(pond.cx + Math.cos(a) * 22, pond.cy + Math.sin(a) * 18);
+          peer.c.setPosition(pond.cx + Math.cos(a) * pond.rx, pond.cy + Math.sin(a) * pond.ry);
         },
       });
       peer.pose = "swim";

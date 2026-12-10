@@ -9,6 +9,7 @@ import { useCourses } from "@/components/useCourses";
 import { BUILDING_NAMES, FLOORS } from "@/lib/buildings";
 import { formatCourseWhen, kstDateKey } from "@/lib/date";
 import { useWatch, type HeardSay } from "@/lib/presence";
+import { useRoomNotes } from "@/lib/useRoomNotes";
 import { spotOf } from "@/lib/village-map";
 import type { VillageController } from "@/components/village/createGame";
 import styles from "./board.module.css";
@@ -68,6 +69,7 @@ export default function BoardClient() {
     setFeed((f) => [{ ...s, at: Date.now() }, ...f].slice(0, FEED_MAX));
   }, []);
   const { peersBySpace, online } = useWatch(SPACES, onSay);
+  const notes = useRoomNotes();
 
   // 시계, 그리고 30초 지난 말은 목록에서 뺀다
   useEffect(() => {
@@ -180,6 +182,7 @@ export default function BoardClient() {
                     kind={f.kind}
                     label={`${BUILDING_NAMES[b]} ${f.floor}층 ${f.name}`}
                     viewer
+                    note={notes[space]}
                     others={people.map((p) => ({
                       id: p.id,
                       x: p.x,

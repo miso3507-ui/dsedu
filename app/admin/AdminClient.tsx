@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { BUILDING_NAMES, FLOORS } from "@/lib/buildings";
 import type { CourseInput } from "@/lib/course-input";
 import { formatCourseWhen, kstDateKey, TZ } from "@/lib/date";
+import { BOARD_ROOMS, NOTE_MAX, type RoomNotes } from "@/lib/room-notes";
 import styles from "./admin.module.css";
 
 type AdminCourse = {
@@ -158,6 +159,7 @@ export default function AdminClient() {
               </button>
             </article>
           ))}
+          <BoardNotes onLoggedOut={() => setView({ name: "login" })} />
         </section>
       ) : null}
 
@@ -177,6 +179,88 @@ export default function AdminClient() {
         />
       ) : null}
     </main>
+  );
+}
+
+/** 칠판 한마디: 회의실·교육장·강당 칠판에 보일 한 줄 (비우고 저장하면 지운다) */
+function BoardNotes({ onLoggedOut }: { onLoggedOut: () => void }) {
+  const [notes, setNotes] = useState<RoomNotes | null>(null);
+  const [drafts, setDrafts] = useState<RoomNotes>({});
+  const [msg, setMsg] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch("/api/notes", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((j: { notes?: RoomNotes }) => {
+        setNotes(j.notes ?? {});
+        setDrafts(j.notes ?? {});
+      })
+      .catch(() => setNotes({}));
+  }, []);
+
+  async function save(space: string) {
+    setBusy(space);
+    setMsg((m) => ({ ...m, [space]: "" }));
+    try {
+      const res = await fetch("/api/admin/notes", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ space, message: drafts[space] ?? "" }),
+      });
+      if (res.status === 401) return onLoggedOut();
+      const json = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(json.error && json.error !== "server" ? json.error : "저장하지 못했어요. 잠시 뒤 다시 눌러 주세요");
+      const text = (drafts[space] ?? "").replace(/s+/g, " ").trim();
+      setNotes((n) => ({ ...n, [space]: text }));
+      setMsg((m) => ({ ...m, [space]: text ? "칠판에 썼어요" : "칠판을 지웠어요" }));
+    } catch (err) {
+      setMsg((m) => ({ ...m, [space]: err instanceof Error ? err.message : "저장하지 못했어요" }));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <article className={`bubble ${styles.card}`}>
+      <h2 className={styles.cardTitle}>칠판 한마디</h2>
+      <p className={styles.meta}>회의실·교육장·강당 칠판에 보여요. 비우고 저장하면 지워져요. ({NOTE_MAX}자까지)</p>
+      {notes === null ? <p className={styles.meta}>불러오고 있어요…</p> : null}
+      {notes !== null
+        ? BOARD_ROOMS.map((r) => (
+            <form
+              key={r.space}
+              className={styles.noteRow}
+              onSubmit={(e) => {
+                e.preventDefault();
+                save(r.space);
+              }}
+            >
+              <label className={styles.noteLabel} htmlFor={`note-${r.space}`}>
+                {r.label}
+              </label>
+              <div className={styles.noteInput}>
+                <input
+                  id={`note-${r.space}`}
+                  className={styles.input}
+                  maxLength={NOTE_MAX}
+                  placeholder="예: 오늘도 화이팅!"
+                  value={drafts[r.space] ?? ""}
+                  onChange={(e) => setDrafts((d) => ({ ...d, [r.space]: e.target.value }))}
+                />
+                <button
+                  type="submit"
+                  className="btn btnSmall"
+                  disabled={busy === r.space || (drafts[r.space] ?? "") === (notes[r.space] ?? "")}
+                >
+                  저장
+                </button>
+              </div>
+              {msg[r.space] ? <p className={styles.meta}>{msg[r.space]}</p> : null}
+            </form>
+          ))
+        : null}
+    </article>
   );
 }
 

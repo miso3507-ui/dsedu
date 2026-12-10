@@ -6,12 +6,18 @@ import { getBrowserSupabase } from "@/lib/supabase/client";
 import type { Avatar } from "@/lib/storage";
 
 // (3-b) 같은 공간(마을 또는 건물·층) 사람 보기와 인사·채팅.
-// Supabase Realtime Presence(누가 어디 있는지)와 Broadcast(말풍선)를 쓴다. DB에는 아무것도 저장하지 않는다.
+// Supabase Realtime을 쓰고 DB에는 아무것도 저장하지 않는다.
+// - Presence: 누가 이 공간에 있는지(명단). 자주 보내면 Supabase 한도(무료 초당 약 20건)에 걸려
+//   사람이 사라졌다 나타나므로 2초에 한 번 이하로만 보낸다.
+// - Broadcast "move": 걷는 동안의 위치·자세. 0.25초에 한 번.
+// - Broadcast "bye": 공간을 떠날 때 바로 지우라는 신호.
+// - Broadcast "say": 말풍선.
+// 받는 쪽은 명단에서 잠깐 빠져도(재연결·한도) 몇 초 동안 그대로 보여 줘서 깜빡이지 않는다.
 
 export type Pose = "stand" | "sit" | "lie" | "swim";
 export type HeldShare = { kind: "cup" | "book" | "pizza"; color: string } | null;
 
-/** 남에게 보내는 내 상태. 마을은 x·y가 지도 픽셀, 방은 x·y가 % */
+/** 남에게 보내는 내 상태. 마을은 x·y가 지도 픽셀, 방은 x·y가 %. t는 보낸 쪽 시각(순서 비교용) */
 export type PeerState = {
   nickname: string;
   avatar: Avatar;
@@ -19,13 +25,17 @@ export type PeerState = {
   y: number;
   pose: Pose;
   held: HeldShare;
+  t?: number;
 };
 
-export type Peer = PeerState & { id: string };
+export type Peer = Omit<PeerState, "t"> & { id: string };
 
 export const CHAT_MAX = 40;
-const TRACK_MS = 250;
+const MOVE_MS = 250;
+const TRACK_MS = 2000;
 const BUBBLE_MS = 4000;
+/** 명단에서 빠진 사람을 이만큼 더 보여 준다 (떠날 때는 bye로 바로 지운다) */
+const GRACE_MS = 6000;
 
 function sessionId(): string {
   // 탭마다 다른 값. 사람을 알아보는 값이 아니고 새로고침하면 바뀐다.
@@ -35,6 +45,8 @@ function sessionId(): string {
 const clean = (s: unknown, max: number) =>
   typeof s === "string" ? s.replace(/\s+/g, " ").trim().slice(0, max) : "";
 
+const POSES: Pose[] = ["stand", "sit", "lie", "swim"];
+
 function validState(v: unknown): v is PeerState {
   const s = v as PeerState;
   return (
@@ -43,16 +55,20 @@ function validState(v: unknown): v is PeerState {
     !!s.avatar &&
     Number.isFinite(s.x) &&
     Number.isFinite(s.y) &&
-    ["stand", "sit", "lie", "swim"].includes(s.pose)
+    POSES.includes(s.pose)
   );
 }
 
 /** 이 탭의 presence 이름. 화면을 옮겨도 같은 값이라 다시 붙을 때 같은 사람으로 보인다 (새로고침하면 바뀐다) */
 const TAB_ID = typeof window === "undefined" ? "" : sessionId();
 
+type Payload = Record<string, unknown> | undefined;
+
 type Listener = {
   sync: (state: Record<string, PeerState[]>) => void;
-  say: (payload: { id?: unknown; text?: unknown } | undefined) => void;
+  move: (payload: Payload) => void;
+  bye: (payload: Payload) => void;
+  say: (payload: Payload) => void;
   status: (online: boolean) => void;
 };
 
@@ -68,7 +84,7 @@ type Hub = {
  * 공간마다 채널을 하나만 열어 두고 화면들이 거기에 붙었다 뗐다 한다. 채널은 닫지 않는다.
  * supabase-js는 같은 이름 채널을 이름으로만 구분해서, 닫고 다시 열면(화면 이동·두 번 열림)
  * 닫히는 채널이 새 채널까지 지워 조용히 끊기고 서로 움직임이 안 보였다.
- * 화면을 떠나면 untrack만 해서 남에게 안 보이게 한다.
+ * 화면을 떠나면 untrack하고 bye를 보내 남에게 안 보이게 한다.
  */
 const hubs = new Map<string, Hub>();
 
@@ -80,13 +96,16 @@ function hubFor(name: string): Hub {
   });
   const hub: Hub = { ch, listeners: new Set(), online: false, tracked: null, idleTimer: null };
   hubs.set(name, hub);
+  const each = (fn: (l: Listener) => void) => {
+    for (const l of hub.listeners) fn(l);
+  };
   ch.on("presence", { event: "sync" }, () => {
     const state = ch.presenceState<PeerState>();
-    for (const l of hub.listeners) l.sync(state);
+    each((l) => l.sync(state));
   })
-    .on("broadcast", { event: "say" }, ({ payload }) => {
-      for (const l of hub.listeners) l.say(payload);
-    })
+    .on("broadcast", { event: "move" }, ({ payload }) => each((l) => l.move(payload)))
+    .on("broadcast", { event: "bye" }, ({ payload }) => each((l) => l.bye(payload)))
+    .on("broadcast", { event: "say" }, ({ payload }) => each((l) => l.say(payload)))
     .subscribe((status) => {
       if (status === "SUBSCRIBED") {
         hub.online = true;
@@ -95,7 +114,7 @@ function hubFor(name: string): Hub {
       } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
         hub.online = false;
       } else return;
-      for (const l of hub.listeners) l.status(hub.online);
+      each((l) => l.status(hub.online));
     });
   return hub;
 }
@@ -107,13 +126,20 @@ function attach(name: string, l: Listener) {
   hub.listeners.add(l);
   l.status(hub.online);
   if (hub.online) l.sync(hub.ch.presenceState<PeerState>());
+  // 연결 전에 send하면 supabase-js가 HTTP로 돌려 보내므로 연결됐을 때만 보낸다
+  const broadcast = (event: string, payload: Record<string, unknown>) => {
+    if (hub.online) void hub.ch.send({ type: "broadcast", event, payload });
+  };
   return {
     track(state: PeerState) {
       hub.tracked = state;
       if (hub.online) void hub.ch.track(state);
     },
+    move(state: PeerState) {
+      broadcast("move", { id: TAB_ID, x: state.x, y: state.y, pose: state.pose, held: state.held, t: state.t });
+    },
     send(text: string) {
-      void hub.ch.send({ type: "broadcast", event: "say", payload: { id: TAB_ID, text } });
+      broadcast("say", { id: TAB_ID, text });
     },
     detach() {
       hub.listeners.delete(l);
@@ -123,29 +149,130 @@ function attach(name: string, l: Listener) {
         hub.idleTimer = null;
         if (hub.listeners.size > 0 || !hub.tracked) return;
         hub.tracked = null;
+        broadcast("bye", { id: TAB_ID });
         if (hub.online) void hub.ch.untrack();
       }, 800);
     },
   };
 }
 
-function toPeers(state: Record<string, PeerState[]>, skip: string): Peer[] {
-  const list: Peer[] = [];
-  for (const [id, metas] of Object.entries(state)) {
-    if (id === skip) continue;
-    const last = metas[metas.length - 1];
-    if (!validState(last)) continue;
-    list.push({
-      id,
-      nickname: clean(last.nickname, 10) || "이웃",
-      avatar: last.avatar,
-      x: last.x,
-      y: last.y,
-      pose: last.pose,
-      held: last.held ?? null,
-    });
+function toPeer(id: string, s: PeerState): Peer {
+  return {
+    id,
+    nickname: clean(s.nickname, 10) || "이웃",
+    avatar: s.avatar,
+    x: s.x,
+    y: s.y,
+    pose: s.pose,
+    held: s.held ?? null,
+  };
+}
+
+type Move = { x: number; y: number; pose: Pose; held: HeldShare; t: number };
+
+function readMove(p: Payload): (Move & { id: string }) | null {
+  if (!p || typeof p.id !== "string") return null;
+  const { x, y, pose, t } = p as { x: unknown; y: unknown; pose: unknown; t: unknown };
+  if (typeof x !== "number" || typeof y !== "number" || !Number.isFinite(x) || !Number.isFinite(y)) return null;
+  if (!POSES.includes(pose as Pose)) return null;
+  const held = (p.held ?? null) as HeldShare;
+  return { id: p.id, x, y, pose: pose as Pose, held, t: typeof t === "number" ? t : 0 };
+}
+
+/**
+ * 한 공간의 사람 명단. Presence 명단 + move 위치를 합치고,
+ * 명단에서 잠깐 빠진 사람은 GRACE_MS 동안 그대로 둔다 (깜빡임 방지).
+ */
+class Roster {
+  private map = new Map<string, { peer: Peer; t: number; goneAt: number | null }>();
+  /** 명단에 오기 전에 받은 위치 */
+  private early = new Map<string, Move>();
+  private timer: ReturnType<typeof setTimeout> | null = null;
+
+  constructor(private emit: (peers: Peer[]) => void) {}
+
+  get peers(): Peer[] {
+    return [...this.map.values()].map((e) => e.peer);
   }
-  return list;
+
+  sync(state: Record<string, PeerState[]>) {
+    const now = Date.now();
+    const present = new Set<string>();
+    for (const [id, metas] of Object.entries(state)) {
+      if (id === TAB_ID) continue;
+      const last = metas[metas.length - 1];
+      if (!validState(last)) continue;
+      present.add(id);
+      let peer = toPeer(id, last);
+      let t = typeof last.t === "number" ? last.t : 0;
+      const cur = this.map.get(id);
+      // move로 받은 위치가 더 새것이면 그것을 쓴다
+      const newer = [cur && { ...cur.peer, t: cur.t }, this.early.get(id)].find((m) => m && m.t > t);
+      if (newer) {
+        peer = { ...peer, x: newer.x, y: newer.y, pose: newer.pose, held: newer.held };
+        t = newer.t;
+      }
+      this.early.delete(id);
+      this.map.set(id, { peer, t, goneAt: null });
+    }
+    for (const [id, e] of this.map) {
+      if (!present.has(id) && e.goneAt === null) e.goneAt = now;
+    }
+    this.schedule();
+    this.emit(this.peers);
+  }
+
+  move(payload: Payload) {
+    const m = readMove(payload);
+    if (!m || m.id === TAB_ID) return;
+    const e = this.map.get(m.id);
+    if (!e) {
+      const prev = this.early.get(m.id);
+      if (!prev || prev.t <= m.t) this.early.set(m.id, m);
+      return;
+    }
+    if (m.t < e.t) return;
+    e.peer = { ...e.peer, x: m.x, y: m.y, pose: m.pose, held: m.held };
+    e.t = m.t;
+    // 움직이고 있으면 아직 여기 있는 사람이다
+    if (e.goneAt !== null) e.goneAt = Date.now();
+    this.emit(this.peers);
+  }
+
+  bye(payload: Payload) {
+    const id = typeof payload?.id === "string" ? payload.id : "";
+    this.early.delete(id);
+    if (this.map.delete(id)) this.emit(this.peers);
+  }
+
+  private schedule() {
+    if (this.timer) return;
+    let first = Infinity;
+    for (const e of this.map.values()) if (e.goneAt !== null) first = Math.min(first, e.goneAt);
+    if (first === Infinity) return;
+    this.timer = setTimeout(() => this.sweep(), Math.max(0, first + GRACE_MS - Date.now()) + 50);
+  }
+
+  private sweep() {
+    this.timer = null;
+    const now = Date.now();
+    let changed = false;
+    for (const [id, e] of this.map) {
+      if (e.goneAt !== null && now - e.goneAt >= GRACE_MS) {
+        this.map.delete(id);
+        changed = true;
+      }
+    }
+    this.schedule();
+    if (changed) this.emit(this.peers);
+  }
+
+  clear() {
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+    this.map.clear();
+    this.early.clear();
+  }
 }
 
 /**
@@ -162,7 +289,9 @@ export function useSpace(
   const [online, setOnline] = useState(false);
   const linkRef = useRef<ReturnType<typeof attach> | null>(null);
   const stateRef = useRef<PeerState | null>(null);
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const moveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const trackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastTrackRef = useRef(0);
   const onSayRef = useRef(onSay);
   useEffect(() => {
     onSayRef.current = onSay;
@@ -175,8 +304,11 @@ export function useSpace(
 
   useEffect(() => {
     if (!space || !ready) return;
+    const roster = new Roster(setPeers);
     const link = attach(`dsd:${space}`, {
-      sync: (state) => setPeers(toPeers(state, TAB_ID)),
+      sync: (state) => roster.sync(state),
+      move: (payload) => roster.move(payload),
+      bye: (payload) => roster.bye(payload),
       status: setOnline,
       say: (payload) => {
         const id = typeof payload?.id === "string" ? payload.id : "";
@@ -197,10 +329,14 @@ export function useSpace(
     linkRef.current = link;
 
     return () => {
-      if (timerRef.current) clearTimeout(timerRef.current);
-      timerRef.current = null;
+      if (moveTimerRef.current) clearTimeout(moveTimerRef.current);
+      if (trackTimerRef.current) clearTimeout(trackTimerRef.current);
+      moveTimerRef.current = null;
+      trackTimerRef.current = null;
+      lastTrackRef.current = 0;
       linkRef.current = null;
       stateRef.current = null;
+      roster.clear();
       link.detach();
       setOnline(false);
       setPeers([]);
@@ -208,16 +344,35 @@ export function useSpace(
     };
   }, [space, ready]);
 
-  /** 내 상태를 바꿔 알린다. 처음 위치를 알기 전에는 남에게 보이지 않는다. 0.25초에 한 번으로 모은다 */
+  /**
+   * 내 상태를 바꿔 알린다. 처음 위치를 알기 전에는 남에게 보이지 않는다.
+   * 위치는 0.25초에 한 번 move로, 명단(presence)은 2초에 한 번 이하로 보낸다.
+   */
   const update = useCallback((patch: Partial<PeerState>) => {
     const m = meRef.current;
     if (!m) return;
     stateRef.current = { x: 0, y: 0, pose: "stand", held: null, ...stateRef.current, ...patch, nickname: m.nickname, avatar: m.avatar };
-    if (timerRef.current) return;
-    timerRef.current = setTimeout(() => {
-      timerRef.current = null;
-      if (stateRef.current) linkRef.current?.track(stateRef.current);
-    }, TRACK_MS);
+    const stamp = () => {
+      if (!stateRef.current) return null;
+      stateRef.current = { ...stateRef.current, t: Date.now() };
+      return stateRef.current;
+    };
+    if (!moveTimerRef.current) {
+      moveTimerRef.current = setTimeout(() => {
+        moveTimerRef.current = null;
+        const s = stamp();
+        if (s) linkRef.current?.move(s);
+      }, MOVE_MS);
+    }
+    if (!trackTimerRef.current) {
+      const wait = lastTrackRef.current === 0 ? MOVE_MS : Math.max(MOVE_MS, lastTrackRef.current + TRACK_MS - Date.now());
+      trackTimerRef.current = setTimeout(() => {
+        trackTimerRef.current = null;
+        lastTrackRef.current = Date.now();
+        const s = stamp();
+        if (s) linkRef.current?.track(s);
+      }, wait);
+    }
   }, []);
 
   /** 같은 공간 사람들에게 말풍선을 보낸다 (내 화면 말풍선은 부르는 쪽이 띄운다) */
@@ -247,13 +402,14 @@ export function useWatch(spaces: string[], onSay?: (s: HeardSay) => void) {
   useEffect(() => {
     const list = key.split(",").filter(Boolean);
     let seq = 0;
+    const rosters: Roster[] = [];
     const links = list.map((space) => {
-      let peers: Peer[] = [];
+      const roster = new Roster((peers) => setPeersBySpace((cur) => ({ ...cur, [space]: peers })));
+      rosters.push(roster);
       return attach(`dsd:${space}`, {
-        sync: (state) => {
-          peers = toPeers(state, TAB_ID);
-          setPeersBySpace((cur) => ({ ...cur, [space]: peers }));
-        },
+        sync: (state) => roster.sync(state),
+        move: (payload) => roster.move(payload),
+        bye: (payload) => roster.bye(payload),
         status: (on) => {
           if (on) setOnline(true);
         },
@@ -262,13 +418,14 @@ export function useWatch(spaces: string[], onSay?: (s: HeardSay) => void) {
           const text = clean(payload?.text, CHAT_MAX);
           if (!id || !text) return;
           seq += 1;
-          const nickname = peers.find((p) => p.id === id)?.nickname ?? "이웃";
+          const nickname = roster.peers.find((p) => p.id === id)?.nickname ?? "이웃";
           onSayRef.current?.({ key: Date.now() * 100 + (seq % 100), space, id, nickname, text });
         },
       });
     });
 
     return () => {
+      for (const r of rosters) r.clear();
       for (const l of links) l.detach();
       setPeersBySpace({});
       setOnline(false);

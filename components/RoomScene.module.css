@@ -1,22 +1,33 @@
+/*
+ * 방 틀. 사람과 가구의 자리는 아래 200px 상자(.room) 기준 %라서 휴대폰·전광판 모두 같게 보인다.
+ * 위쪽에는 화면 높이에 맞춰 벽만 더 보여 줘서(--extra) 창문·책장이 잘리지 않고 방이 넓어 보인다.
+ */
+.roomBox {
+  --extra: clamp(60px, 16dvh, 170px);
+  /* 아래 패널이 둥근 모서리로 20px 덮으므로 그만큼 바닥을 더 그려 사람이 가려지지 않게 한다 */
+  --under: 20px;
+  padding-bottom: var(--under);
+  flex: none;
+  padding-top: var(--extra);
+  overflow: hidden;
+}
+
 .room {
   position: relative;
   cursor: pointer;
-  flex: none;
   height: 200px;
-  margin-top: -16px;
-  overflow: hidden;
 }
 
 .wall {
   position: absolute;
-  inset: 0 0 45% 0;
+  inset: calc(-1 * var(--extra)) 0 45% 0;
   background: repeating-linear-gradient(90deg, #fbe9c8 0 24px, #f6dfb6 24px 48px);
   border-bottom: 8px solid #d9b98c;
 }
 
 .floor {
   position: absolute;
-  inset: 55% 0 0 0;
+  inset: 55% 0 calc(-1 * var(--under)) 0;
   background: repeating-linear-gradient(0deg, #e8c99b 0 18px, #dfbd8c 18px 20px);
 }
 
@@ -98,22 +109,135 @@
   left: 50%;
   transform: translateX(-50%);
   width: 150px;
-  height: 64px;
+  min-height: 64px;
   border-radius: 10px;
   background: #fff;
   border: 5px solid #b8c4cf;
   box-shadow: 0 3px 0 rgba(74, 63, 53, 0.12);
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
+/* 칠판 한마디: 관리자가 쓴 글 */
+.whiteboard:has(.note) {
+  width: min(230px, 62%);
+  padding: 6px 10px;
+}
+
+.note {
+  font-family: var(--font-title), sans-serif;
+  font-size: 16px;
+  line-height: 1.3;
+  color: #3f6fb0;
+  text-align: center;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.board.boardNote {
+  width: min(240px, 64%);
+  padding: 10px 14px;
+  font-size: 16px;
+  line-height: 1.35;
+  text-align: center;
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+/* 강당 무대 위 현수막 */
+.banner {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(240px, 72%);
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: #fff9ec;
+  border: 3px solid #e8604c;
+  color: #4a3f35;
+  font-family: var(--font-title), sans-serif;
+  font-size: 16px;
+  line-height: 1.3;
+  text-align: center;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  z-index: 1;
+}
+
+/* 벽시계 (한국 시간으로 바늘이 움직인다) */
 .clock {
   position: absolute;
   top: 22%;
-  right: 22px;
-  width: 34px;
-  height: 34px;
+  right: 18px;
+  width: 46px;
+  height: 46px;
   border-radius: 50%;
   background: #fff;
   border: 4px solid #8a6244;
+  box-shadow: 0 3px 0 rgba(74, 63, 53, 0.15);
+}
+
+/* 12·3·6·9시 눈금 */
+.clockTick {
+  position: absolute;
+  inset: 2px;
+}
+
+.clockTick::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 2px;
+  height: 5px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: #4a3f35;
+}
+
+.hourHand,
+.minuteHand,
+.secondHand {
+  position: absolute;
+  left: 50%;
+  bottom: 50%;
+  transform-origin: 50% 100%;
+  border-radius: 2px;
+}
+
+.hourHand {
+  width: 3px;
+  height: 11px;
+  margin-left: -1.5px;
+  background: #4a3f35;
+}
+
+.minuteHand {
+  width: 2px;
+  height: 16px;
+  margin-left: -1px;
+  background: #4a3f35;
+}
+
+.secondHand {
+  width: 1px;
+  height: 17px;
+  margin-left: -0.5px;
+  background: #e8604c;
+}
+
+.clockPin {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  margin: -2.5px 0 0 -2.5px;
+  border-radius: 50%;
+  background: #e8604c;
 }
 
 .board {
@@ -638,7 +762,11 @@
 /* 전광판: 누를 수 없으니 반짝임을 끄고 위쪽 겹침을 없앤다 */
 .viewer {
   cursor: default;
-  margin-top: 0;
+}
+
+.viewerBox {
+  --under: 0px;
+  --extra: 0px;
 }
 
 .viewer [data-obj] {

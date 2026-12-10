@@ -51,9 +51,11 @@ type Props = {
   onPose?: (p: RoomPose) => void;
   /** 전광판: 내 캐릭터 없이 보기만 한다 (눌러도 아무 일 없음) */
   viewer?: boolean;
+  /** 칠판 한마디 (관리자가 쓴 글). 회의실·교육장·강당에만 보인다 */
+  note?: string;
 };
 
-export default function RoomScene({ kind, label, children, onOpen, onSay, others, onPose, music, viewer }: Props) {
+export default function RoomScene({ kind, label, children, onOpen, onSay, others, onPose, music, viewer, note }: Props) {
   const [pose, setPose] = useState<Pose>({ type: "stand", x: 50, y: 10 });
   const [water, setWater] = useState(0);
   const [drops, setDrops] = useState(false);
@@ -147,13 +149,14 @@ export default function RoomScene({ kind, label, children, onOpen, onSay, others
   const growth = 1 + Math.min(water, PLANT_MAX) * 0.08;
 
   return (
+    <div className={`${styles.roomBox} ${viewer ? styles.viewerBox : ""}`}>
     <section
       className={`${styles.room} ${styles[kind]} ${viewer ? styles.viewer : ""}`}
       aria-label={label}
       onClick={viewer ? undefined : onTap}
     >
       <div className={styles.wall}>
-        {wallItems(kind)}
+        {wallItems(kind, note)}
         {kind === "comics" ? (
           <div className={styles.jukebox} data-obj="music">
             {music ? (
@@ -194,13 +197,54 @@ export default function RoomScene({ kind, label, children, onOpen, onSay, others
         />
       ) : null}
     </section>
+    </div>
+  );
+}
+
+/** 한국 시간의 시·분·초 */
+function seoulNow() {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Seoul",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date());
+  const get = (t: string) => Number(parts.find((p) => p.type === t)?.value ?? 0);
+  return { h: get("hour"), m: get("minute"), s: get("second") };
+}
+
+/** 벽시계: 한국 시간으로 바늘이 실제로 움직인다 (1초마다) */
+function WallClock() {
+  const [now, setNow] = useState<{ h: number; m: number; s: number } | null>(null);
+  useEffect(() => {
+    const tick = () => setNow(seoulNow());
+    tick();
+    const t = setInterval(tick, 1000);
+    return () => clearInterval(t);
+  }, []);
+  const label = now ? `지금 ${now.h}시 ${now.m}분` : "벽시계";
+  return (
+    <div className={styles.clock} role="img" aria-label={label} title={label}>
+      {[0, 1, 2, 3].map((i) => (
+        <span key={i} className={styles.clockTick} style={{ transform: `rotate(${i * 90}deg)` }} />
+      ))}
+      {now ? (
+        <>
+          <span className={styles.hourHand} style={{ transform: `rotate(${(now.h % 12) * 30 + now.m * 0.5}deg)` }} />
+          <span className={styles.minuteHand} style={{ transform: `rotate(${now.m * 6 + now.s * 0.1}deg)` }} />
+          <span className={styles.secondHand} style={{ transform: `rotate(${now.s * 6}deg)` }} />
+        </>
+      ) : null}
+      <span className={styles.clockPin} />
+    </div>
   );
 }
 
 /** 물을 이만큼 주면 다 자란다 */
 const PLANT_MAX = 6;
 
-function wallItems(kind: RoomKind) {
+function wallItems(kind: RoomKind, note?: string) {
   switch (kind) {
     case "home":
       return (
@@ -212,8 +256,8 @@ function wallItems(kind: RoomKind) {
     case "meeting":
       return (
         <>
-          <div className={styles.whiteboard} />
-          <div className={styles.clock} />
+          <div className={styles.whiteboard}>{note ? <span className={styles.note}>{note}</span> : null}</div>
+          <WallClock />
         </>
       );
     case "cafe":
@@ -233,12 +277,18 @@ function wallItems(kind: RoomKind) {
         </>
       );
     case "classroom":
-      return <div className={styles.board}>교육장</div>;
+      return (
+        <>
+          <div className={`${styles.board} ${note ? styles.boardNote : ""}`}>{note || "교육장"}</div>
+          <WallClock />
+        </>
+      );
     case "hall":
       return (
         <div className={styles.stage}>
           <div className={styles.curtainL} />
           <div className={styles.curtainR} />
+          {note ? <div className={styles.banner}>{note}</div> : null}
         </div>
       );
     case "comics":
