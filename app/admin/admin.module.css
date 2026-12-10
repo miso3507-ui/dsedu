@@ -185,3 +185,67 @@
   flex: 1;
   min-width: 0;
 }
+
+/* 강의 도우미 */
+.liveTitle {
+  margin: 16px 0 6px;
+  font-family: var(--font-title), sans-serif;
+  font-size: 18px;
+}
+
+.liveRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.liveRow > button {
+  flex: none;
+  white-space: nowrap;
+}
+
+.liveRow > p {
+  margin: 0;
+}
+
+.liveButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.questions {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 420px;
+  width: 100%;
+  overflow: auto;
+}
+
+.questions > li {
+  padding: 10px 12px;
+  border: 3px solid #efe3c8;
+  border-radius: 16px;
+  background: #fff;
+}
+
+.questions > li.qShown {
+  border-color: #3ba776;
+}
+
+.qText {
+  margin: 0 0 4px;
+  font-size: 16px;
+  word-break: keep-all;
+}
+
+.qWho {
+  margin: 0 0 8px;
+  font-size: 14px;
+  opacity: 0.65;
+}

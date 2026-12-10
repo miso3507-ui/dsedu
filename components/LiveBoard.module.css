@@ -1,0 +1,156 @@
+.dock {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  width: calc(100% - 48px);
+  flex-wrap: nowrap;
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  z-index: 45;
+  pointer-events: none;
+}
+
+.card {
+  background: #fff9ec;
+  border: 4px solid #efe3c8;
+  border-radius: 28px;
+  box-shadow: 0 6px 0 rgba(74, 63, 53, 0.15);
+  padding: 12px 20px;
+  text-align: center;
+  color: #4a3f35;
+  animation: rise 0.5s ease-out;
+}
+
+.wide {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.done {
+  background: #fff1c9;
+}
+
+.label {
+  margin: 0 0 4px;
+  font-size: 17px;
+  opacity: 0.8;
+}
+
+.big {
+  margin: 0;
+  font-family: var(--font-title), sans-serif;
+  font-size: 52px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.done .big {
+  font-size: 26px;
+}
+
+.question {
+  margin: 0 0 8px;
+  font-family: var(--font-title), sans-serif;
+  font-size: 26px;
+  line-height: 1.3;
+  word-break: keep-all;
+}
+
+.bars {
+  display: flex;
+  gap: 18px;
+}
+
+.bars > * {
+  flex: 1;
+}
+
+.side {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  transition: opacity 0.3s;
+}
+
+.mark {
+  width: 40px;
+  font-family: var(--font-title), sans-serif;
+  font-size: 32px;
+  line-height: 1;
+}
+
+.o .mark {
+  color: #3b7fd6;
+}
+
+.x .mark {
+  color: #e0525e;
+}
+
+.bar {
+  flex: 1;
+  height: 20px;
+  border-radius: 999px;
+  background: #efe3c8;
+  overflow: hidden;
+}
+
+.bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.5s ease-out;
+}
+
+.o .bar > span {
+  background: #3b7fd6;
+}
+
+.x .bar > span {
+  background: #e0525e;
+}
+
+.n {
+  width: 64px;
+  text-align: right;
+  font-family: var(--font-title), sans-serif;
+  font-size: 22px;
+}
+
+.right {
+  animation: bounce 0.8s ease-in-out infinite;
+}
+
+.wrong {
+  opacity: 0.35;
+}
+
+.answer {
+  margin: 8px 0 0;
+  font-size: 20px;
+}
+
+.hint {
+  margin: 6px 0 0;
+  font-size: 16px;
+  opacity: 0.75;
+}
+
+@keyframes rise {
+  from {
+    transform: translateY(16px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@keyframes bounce {
+  50% {
+    transform: scale(1.03);
+  }
+}

@@ -1,0 +1,91 @@
+// 강의 도우미: 쉬는 시간 타이머 · OX 퀴즈 · 질문함 (서버·브라우저 같이 쓰는 규칙)
+import { PLAYGROUND, TILE, type Point } from "@/lib/village-map";
+
+export const LIVE_CHANNEL = "dsd-live";
+export const LIVE_EVENT = "state";
+
+export const TIMER_LABEL_MAX = 20;
+export const TIMER_MAX_MIN = 60;
+/** 타이머가 끝난 뒤 "돌아와 주세요"를 보여 주는 시간 */
+export const TIMER_AFTER_MS = 5 * 60_000;
+export const OX_MAX = 60;
+/** 이보다 오래된 OX 문제는 감춘다 */
+export const OX_MAX_MS = 2 * 60 * 60_000;
+export const QUESTION_MAX = 100;
+/** 한 기기가 질문을 다시 보낼 수 있는 간격 */
+export const QUESTION_GAP_MS = 15_000;
+
+/** 화면에 보내는 지금 상태 */
+export type LiveView = {
+  timer: { endsAt: string; label: string } | null;
+  ox: { round: string; question: string; status: "open" | "revealed"; answer: boolean | null; o: number; x: number } | null;
+  /** 질문 받는 중인지 */
+  qOpen: boolean;
+  /** 전광판에 띄운 질문 */
+  shown: { id: number; text: string; nickname: string | null } | null;
+};
+
+export const EMPTY_LIVE: LiveView = { timer: null, ox: null, qOpen: false, shown: null };
+
+/** 관리자 화면에서 보는 질문 */
+export type LiveQuestion = { id: number; text: string; nickname: string | null; hidden: boolean; created_at: string };
+
+/** 글자를 다듬는다. 비었으면 null, 너무 길면 false */
+export function cleanText(v: unknown, max: number): string | null | false {
+  if (v === undefined || v === null) return null;
+  if (typeof v !== "string") return false;
+  const t = v.replace(/\s+/g, " ").trim();
+  if (!t) return null;
+  return [...t].length > max ? false : t;
+}
+
+/** 기기 번호: 기기가 만든 무작위 글자 (8~64자) */
+export function isVoter(v: unknown): v is string {
+  return typeof v === "string" && /^[A-Za-z0-9-]{8,64}$/.test(v);
+}
+
+/** 타이머가 아직 보여야 하나 */
+export function timerVisible(t: LiveView["timer"], now = Date.now()) {
+  return !!t && new Date(t.endsAt).getTime() + TIMER_AFTER_MS > now;
+}
+
+/** 남은 시간 "m:ss" (끝났으면 null) */
+export function timeLeft(endsAt: string, now = Date.now()): string | null {
+  const ms = new Date(endsAt).getTime() - now;
+  if (ms <= 0) return null;
+  const s = Math.ceil(ms / 1000);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+// OX 자리: 공터 오른쪽 반이 O, 왼쪽 반이 X. 가운데 줄 칸은 어느 쪽도 아니다.
+const MID = Math.floor(PLAYGROUND.x + PLAYGROUND.w / 2);
+
+/** 이 칸에 서 있으면 고른 답 (공터 밖·가운데 줄이면 null) */
+export function oxPickAt(p: Point): boolean | null {
+  const P = PLAYGROUND;
+  if (p.y < P.y || p.y >= P.y + P.h || p.x < P.x || p.x >= P.x + P.w || p.x === MID) return null;
+  return p.x > MID;
+}
+
+/** 걸어가 설 자리: 그쪽 반의 안쪽 칸들 */
+export function oxZone(pick: boolean): Point[] {
+  const P = PLAYGROUND;
+  const xs = pick ? [MID + 1, P.x + P.w - 2] : [P.x + 1, MID - 1];
+  const out: Point[] = [];
+  for (let x = xs[0]; x <= xs[1]; x++) for (let y = P.y + 2; y <= P.y + P.h - 2; y++) out.push({ x, y });
+  return out;
+}
+
+/** 그쪽 반 바닥 (픽셀 네모) */
+export function oxArea(pick: boolean) {
+  const P = PLAYGROUND;
+  const x0 = (pick ? MID + 1 : P.x) * TILE;
+  const x1 = (pick ? P.x + P.w : MID) * TILE;
+  return { x: x0, y: P.y * TILE, w: x1 - x0, h: P.h * TILE };
+}
+
+/** O·X 팻말 자리 (픽셀): 각 반의 가운데 위쪽 */
+export function oxSign(pick: boolean) {
+  const a = oxArea(pick);
+  return { x: a.x + a.w / 2, y: a.y + 1.1 * TILE };
+}

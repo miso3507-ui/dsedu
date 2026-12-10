@@ -19,6 +19,8 @@ import { REACTIONS, useSpace } from "@/lib/presence";
 import { useFloaters } from "@/lib/useFloaters";
 import { useRoomNotes } from "@/lib/useRoomNotes";
 import CatBanner from "@/components/CatBanner";
+import LiveBar from "@/components/LiveBar";
+import { useLive } from "@/lib/useLive";
 import { useCatGame } from "@/lib/useCatGame";
 import { isIos, isStandalone, pushSupported, requestPushSubscription } from "@/lib/push-client";
 import {
@@ -44,12 +46,15 @@ export default function PlaceClient({ building }: Props) {
   }, [building]);
 
   const cat = useCatGame();
+  const live = useLive();
 
   if (!me) return <main className={styles.main} />;
+  const bannerTop = building === "home" ? 64 : 150;
   return (
     <>
       {/* 건물 안은 층 고르기 줄 아래에 띄운다 */}
-      <CatBanner game={cat.game} me={me.nickname} top={building === "home" ? 64 : 150} />
+      <CatBanner game={cat.game} me={me.nickname} top={bannerTop} />
+      <LiveBar view={live.view} top={cat.game ? bannerTop + 52 : bannerTop} nickname={me.nickname} vote={live.vote} ask={live.ask} />
       {building === "home" ? (
         <HomePlace me={me} courses={courses} />
       ) : (

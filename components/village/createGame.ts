@@ -4,6 +4,7 @@ import { BUILDING_NAMES } from "@/lib/buildings";
 import { avatarDataUri } from "@/lib/avatar-svg";
 import { CAT_DATA_URI } from "@/lib/cat";
 import { skyNow, type Sky } from "@/lib/village-sky";
+import { oxArea, oxPickAt, oxSign, oxZone } from "@/lib/live";
 import type { Avatar } from "@/lib/storage";
 import {
   BENCHES,
@@ -40,12 +41,17 @@ export type VillageOptions = {
   onShout?: (text: string) => void;
   /** 숨은 고양이에게 닿았을 때 */
   onCat?: () => void;
+  /** OX 퀴즈 중 공터 O·X 쪽에 멈춰 섰을 때 */
+  onOxZone?: (pick: boolean) => void;
   /** 전광판: 내 캐릭터 없이 마을 전체를 한 화면에 보여 주고, 눌러도 아무 일도 없다 */
   viewer?: boolean;
 };
 
 /** 오늘 교육: 그 건물 지붕 위에 현수막 */
 export type VillageEvent = { building: BuildingId; title: string; floor: number | null };
+
+/** OX 퀴즈 팻말 */
+export type VillageOx = { o: number; x: number; answer: boolean | null; open: boolean };
 
 /** 마을에 보이는 다른 사람 */
 export type VillagePeer = { id: string; nickname: string; avatar: Avatar; x: number; y: number; pose: string };
@@ -64,6 +70,10 @@ export type VillageController = {
   sayPeer: (id: string, text: string) => void;
   /** 리액션 이모지를 머리 위로 띄운다 (id 없으면 나) */
   react: (emoji: string, id?: string) => void;
+  /** OX 퀴즈: 공터에 O·X 팻말과 고른 사람 수 (null이면 치운다) */
+  setOx: (ox: VillageOx | null) => void;
+  /** OX 퀴즈: 고른 쪽 공터로 걸어간다 */
+  walkToOx: (pick: boolean) => void;
   /** 숨은 고양이 (픽셀 자리). null이면 치운다 */
   setCat: (cat: { x: number; y: number } | null) => void;
   /** 오늘 교육 현수막 (빈 배열이면 걷는다) */
@@ -1079,6 +1089,71 @@ class VillageScene extends Phaser.Scene {
     }
   }
 
+  private ox: VillageOx | null = null;
+  private oxObjs: Phaser.GameObjects.GameObject[] = [];
+
+  setOx(ox: VillageOx | null) {
+    if (JSON.stringify(ox) === JSON.stringify(this.ox)) return;
+    this.ox = ox;
+    this.drawOx();
+  }
+
+  /** 공터 왼쪽 O, 오른쪽 X 팻말. 정답이 나오면 맞은 쪽이 통통 튀고 틀린 쪽은 흐려진다 */
+  private drawOx() {
+    for (const o of this.oxObjs) o.destroy();
+    this.oxObjs = [];
+    const ox = this.ox;
+    if (!ox) return;
+    for (const pick of [true, false]) {
+      // 바닥: O 쪽 파랑, X 쪽 빨강
+      const a = oxArea(pick);
+      const floor = this.add.graphics().setDepth(0.6);
+      floor.fillStyle(pick ? 0x3b7fd6 : 0xe0525e, ox.answer === null ? 0.22 : ox.answer === pick ? 0.32 : 0.08);
+      floor.fillRoundedRect(a.x + 4, a.y + 4, a.w - 8, a.h - 8, 12);
+      this.oxObjs.push(floor);
+      const s = oxSign(pick);
+      const color = pick ? 0x3b7fd6 : 0xe0525e;
+      const g = this.add.graphics();
+      g.fillStyle(0x000000, 0.12);
+      g.fillRoundedRect(-27, -23, 56, 52, 14);
+      g.fillStyle(0xffffff, 1);
+      g.fillRoundedRect(-28, -26, 56, 52, 14);
+      g.lineStyle(4, color, 1);
+      g.strokeRoundedRect(-28, -26, 56, 52, 14);
+      const mark = this.add
+        .text(0, -6, pick ? "O" : "X", { fontFamily: "Jua, sans-serif", fontSize: "30px", color: pick ? "#3b7fd6" : "#e0525e" })
+        .setOrigin(0.5);
+      const n = this.add
+        .text(0, 16, `${pick ? ox.o : ox.x}명`, { fontFamily: "Jua, sans-serif", fontSize: "14px", color: COLORS.text })
+        .setOrigin(0.5);
+      const c = this.add.container(s.x, s.y, [g, mark, n]).setDepth(99993).setRotation(this.upright());
+      if (ox.answer !== null) {
+        if (ox.answer === pick) {
+          this.tweens.add({ targets: c, scale: 1.25, duration: 380, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
+        } else c.setAlpha(0.35);
+      }
+      this.oxObjs.push(c);
+    }
+  }
+
+  walkToOx(pick: boolean) {
+    if (this.opts.viewer) return;
+    const tiles = oxZone(pick).filter((t) => isWalkable(t));
+    if (!tiles.length) return;
+    const t = tiles[Math.floor(Math.random() * tiles.length)];
+    this.standUp();
+    this.pendingSit = null;
+    this.pendingBall = null;
+    this.pendingTarget = null;
+    this.pendingCat = false;
+    // 이미 그쪽에 서 있으면 그 자리에서 답한다
+    if (oxPickAt(this.tile) === pick) {
+      this.arrive();
+      return;
+    }
+    this.walkTo(t);
+  }
+
   private catObj: Phaser.GameObjects.Image | null = null;
   private pendingCat = false;
 
@@ -1224,6 +1299,7 @@ class VillageScene extends Phaser.Scene {
     this.drawEvents();
     for (const p of this.peers.values()) p.c.setRotation(this.upright());
     this.catObj?.setRotation(this.upright());
+    this.drawOx();
     // 세로로 돌아오면 다시 사람들을 따라간다
     if (on) this.fitWholeMap();
     else this.followCrowd();
@@ -1404,6 +1480,11 @@ class VillageScene extends Phaser.Scene {
     else if (ball === "basket") this.pickBasket();
     const floor = this.pendingFloor;
     this.pendingFloor = null;
+    // OX 퀴즈: 공터 O·X 쪽에 멈추면 그게 내 답
+    if (this.ox?.open && !this.opts.viewer) {
+      const pick = oxPickAt(this.tile);
+      if (pick !== null) this.opts.onOxZone?.(pick);
+    }
     if (this.pendingCat) {
       this.pendingCat = false;
       if (this.catObj) this.opts.onCat?.();
@@ -1585,6 +1666,8 @@ export function createVillageGame(parent: HTMLElement, opts: VillageOptions): Vi
     setEvents: (events) => whenReady(() => scene.setEvents(events)),
     setCat: (cat) => whenReady(() => scene.setCat(cat)),
     react: (emoji, id) => whenReady(() => scene.react(emoji, id)),
+    setOx: (ox) => whenReady(() => scene.setOx(ox)),
+    walkToOx: (pick) => whenReady(() => scene.walkToOx(pick)),
     zoomBy: (f) => whenReady(() => scene.zoomBy(f)),
     resetView: () => whenReady(() => scene.fitWholeMap()),
     followCrowd: () => whenReady(() => scene.followCrowd()),

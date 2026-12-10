@@ -6,10 +6,12 @@ import ChatBar from "@/components/ChatBar";
 import { useCourses } from "@/components/useCourses";
 import { todayEvents } from "@/lib/village-events";
 import CatBanner from "@/components/CatBanner";
+import LiveBar from "@/components/LiveBar";
+import { useLive } from "@/lib/useLive";
 import { useCatGame } from "@/lib/useCatGame";
 import { useMe } from "@/components/useNickname";
 import { isBuildingId, type BuildingId } from "@/lib/buildings";
-import { getLastPlace, hasSeenIntro, markIntroSeen } from "@/lib/storage";
+import { getLastPlace, getOxPick, hasSeenIntro, markIntroSeen, setOxPick } from "@/lib/storage";
 import { REACTIONS, useSpace } from "@/lib/presence";
 import { spotOf } from "@/lib/village-map";
 import type { VillageController } from "@/components/village/createGame";
@@ -53,6 +55,21 @@ export default function VillageClient() {
     if (status === "ready") gameRef.current?.setCat(hidden ? { x: hidden.x, y: hidden.y } : null);
   }, [hidden, status]);
 
+  // 강의 도우미: OX 팻말 (공터)
+  const live = useLive();
+  const oxSign = live.view.ox
+    ? { o: live.view.ox.o, x: live.view.ox.x, answer: live.view.ox.answer, open: live.view.ox.status === "open" }
+    : null;
+  const oxKey = JSON.stringify(oxSign);
+  useEffect(() => {
+    if (status === "ready") gameRef.current?.setOx(JSON.parse(oxKey));
+  }, [oxKey, status]);
+  // 공터 O·X 쪽에 멈춰 서면 그게 내 답 (같은 답이면 다시 안 보낸다)
+  const liveRef = useRef({ live, nickname: me?.nickname ?? null });
+  useEffect(() => {
+    liveRef.current = { live, nickname: me?.nickname ?? null };
+  }, [live, me]);
+
   // 오늘 교육이 있는 건물에 현수막
   const { courses } = useCourses();
   useEffect(() => {
@@ -85,6 +102,13 @@ export default function VillageClient() {
           start: spotOf(startId).door,
           onState: (s) => updateRef.current({ x: s.x, y: s.y, pose: s.pose, held: null }),
           onShout: (text) => sayRef.current(text),
+          onOxZone: (pick) => {
+            const { live: l, nickname } = liveRef.current;
+            const ox = l.view.ox;
+            if (!ox || ox.status !== "open" || getOxPick(ox.round) === pick) return;
+            setOxPick(ox.round, pick);
+            l.vote(ox.round, pick, nickname);
+          },
           onCat: async () => {
             const { cat: c, nickname } = catRef.current;
             if (!c.game || c.game.status !== "playing" || !nickname) return;
@@ -148,6 +172,14 @@ export default function VillageClient() {
         <span className={styles.count}>{peers.length > 0 ? `지금 ${peers.length + 1}명이 있어요` : "지금 나 혼자예요"}</span>
       </header>
       <CatBanner game={cat.game} me={me.nickname} />
+      <LiveBar
+        view={live.view}
+        top={cat.game ? 116 : 64}
+        nickname={me.nickname}
+        vote={live.vote}
+        ask={live.ask}
+        onPick={(p) => gameRef.current?.walkToOx(p)}
+      />
 
       <div className={styles.stage} onPointerDown={() => setGoing(null)}>
         <div ref={hostRef} className={styles.canvas} />

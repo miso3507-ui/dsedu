@@ -7,6 +7,7 @@ import { formatCourseWhen, kstDateKey, TZ } from "@/lib/date";
 import { BOARD_ROOMS, NOTE_MAX, type RoomNotes } from "@/lib/room-notes";
 import { NOTICE_MAX } from "@/lib/course-notices";
 import { CAT_PLACES, HINT_MAX, catPlaceLabel, type CatGame } from "@/lib/cat";
+import { OX_MAX, TIMER_LABEL_MAX, timeLeft, timerVisible, type LiveQuestion, type LiveView } from "@/lib/live";
 import { isIos, isStandalone, pushSupported, requestPushSubscription } from "@/lib/push-client";
 import styles from "./admin.module.css";
 
@@ -165,6 +166,7 @@ export default function AdminClient() {
               )}
             </article>
           ))}
+          <LiveHelper onLoggedOut={() => setView({ name: "login" })} />
           <CatHunt onLoggedOut={() => setView({ name: "login" })} />
           <TestPush onLoggedOut={() => setView({ name: "login" })} />
           <BoardNotes onLoggedOut={() => setView({ name: "login" })} />
@@ -272,6 +274,230 @@ function NoticeBox({ courseId, title, onLoggedOut }: { courseId: string; title: 
 }
 
 /** 숨은 고양이 찾기: 숨길 곳·힌트를 골라 시작하고, 찾은 사람을 본다 */
+/** 강의 도우미: 쉬는 시간 타이머 · OX 퀴즈 · 질문함 */
+function LiveHelper({ onLoggedOut }: { onLoggedOut: () => void }) {
+  const [view, setView] = useState<LiveView | null>(null);
+  const [list, setList] = useState<LiveQuestion[]>([]);
+  const [minutes, setMinutes] = useState("10");
+  const [label, setLabel] = useState("");
+  const [question, setQuestion] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [now, setNow] = useState(0);
+
+  const apply = useCallback((json: { view?: LiveView; questions?: LiveQuestion[] }) => {
+    if (json.view) setView(json.view);
+    if (json.questions) setList(json.questions);
+  }, []);
+
+  const load = useCallback(async () => {
+    try {
+      const res = await fetch("/api/admin/live", { cache: "no-store" });
+      if (res.status === 401) return onLoggedOut();
+      const json = (await res.json()) as { view?: LiveView; questions?: LiveQuestion[]; error?: string };
+      if (!res.ok) throw new Error(json.error);
+      apply(json);
+    } catch (err) {
+      setMsg(err instanceof Error && err.message ? err.message : "불러오지 못했어요");
+    }
+  }, [onLoggedOut, apply]);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    load();
+    const t = setInterval(load, 5_000);
+    setNow(Date.now());
+    const tick = setInterval(() => setNow(Date.now()), 1000);
+    return () => {
+      clearInterval(t);
+      clearInterval(tick);
+    };
+  }, [load]);
+
+  async function act(body: object, confirmText?: string) {
+    if (confirmText && !window.confirm(confirmText)) return false;
+    setBusy(true);
+    setMsg(null);
+    try {
+      const res = await fetch("/api/admin/live", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (res.status === 401) {
+        onLoggedOut();
+        return false;
+      }
+      const json = (await res.json().catch(() => ({}))) as { view?: LiveView; questions?: LiveQuestion[]; error?: string };
+      if (!res.ok) throw new Error(json.error ?? "server");
+      apply(json);
+      return true;
+    } catch (err) {
+      setMsg(err instanceof Error && err.message !== "server" ? err.message : "하지 못했어요. 잠시 뒤 다시 눌러 주세요");
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const timerOn = now > 0 && view?.timer && timerVisible(view.timer, now);
+  const left = view?.timer ? timeLeft(view.timer.endsAt, now) : null;
+  const ox = view?.ox ?? null;
+  const visible = list.filter((q) => !q.hidden);
+
+  return (
+    <article className={`bubble ${styles.card}`}>
+      <h2 className={styles.cardTitle}>🎤 강의 도우미</h2>
+      <p className={styles.meta}>강의장 큰 화면에 전광판(/board)을 띄워 두고 쓰세요. 휴대폰 알림은 가지 않고, 앱 화면 위 띠와 전광판에만 보여요.</p>
+      {msg ? <p className={styles.error}>{msg}</p> : null}
+
+      <h3 className={styles.liveTitle}>⏰ 쉬는 시간 타이머</h3>
+      {timerOn && view?.timer ? (
+        <div className={styles.liveRow}>
+          <p className={styles.meta}>
+            {view.timer.label} · {left ? `${left} 남았어요` : "끝났어요 (5분 동안 '돌아와 주세요'가 보여요)"}
+          </p>
+          <button type="button" className="btn btnLight btnSmall" disabled={busy} onClick={() => act({ action: "timer_stop" })}>
+            멈추기
+          </button>
+        </div>
+      ) : (
+        <div className={styles.noteRow}>
+          <label className={styles.noteLabel} htmlFor="live-min">
+            몇 분
+          </label>
+          <input
+            id="live-min"
+            className={styles.input}
+            type="number"
+            min={1}
+            max={60}
+            inputMode="numeric"
+            value={minutes}
+            onChange={(e) => setMinutes(e.target.value)}
+          />
+          <label className={styles.noteLabel} htmlFor="live-label">
+            이름 (선택)
+          </label>
+          <input
+            id="live-label"
+            className={styles.input}
+            value={label}
+            maxLength={TIMER_LABEL_MAX}
+            placeholder="쉬는 시간"
+            onChange={(e) => setLabel(e.target.value)}
+          />
+          <button
+            type="button"
+            className="btn btnSmall"
+            disabled={busy}
+            onClick={async () => {
+              if (await act({ action: "timer_start", minutes: Number(minutes), label })) setLabel("");
+            }}
+          >
+            시작
+          </button>
+        </div>
+      )}
+
+      <h3 className={styles.liveTitle}>🅾️❌ OX 퀴즈</h3>
+      {ox ? (
+        <>
+          <p className={styles.meta}>
+            <b>{ox.question}</b> · O {ox.o}명 · X {ox.x}명
+            {ox.answer !== null ? ` · 정답 ${ox.answer ? "O" : "X"} 공개함` : " · 고르는 중"}
+          </p>
+          <div className={styles.liveButtons}>
+            {ox.status === "open" ? (
+              <>
+                <button type="button" className="btn btnSmall" disabled={busy} onClick={() => act({ action: "ox_reveal", answer: true }, "정답을 O로 공개할까요?")}>
+                  정답 O
+                </button>
+                <button type="button" className="btn btnSmall" disabled={busy} onClick={() => act({ action: "ox_reveal", answer: false }, "정답을 X로 공개할까요?")}>
+                  정답 X
+                </button>
+              </>
+            ) : null}
+            <button type="button" className="btn btnLight btnSmall" disabled={busy} onClick={() => act({ action: "ox_stop" })}>
+              {ox.status === "open" ? "문제 내리기" : "다음 문제 준비"}
+            </button>
+          </div>
+        </>
+      ) : (
+        <div className={styles.noteRow}>
+          <label className={styles.noteLabel} htmlFor="live-ox">
+            문제 ({OX_MAX}자)
+          </label>
+          <input
+            id="live-ox"
+            className={styles.input}
+            value={question}
+            maxLength={OX_MAX}
+            placeholder="연말정산 서류 제출 마감은 1월이다"
+            onChange={(e) => setQuestion(e.target.value)}
+          />
+          <button
+            type="button"
+            className="btn btnSmall"
+            disabled={busy || !question.trim()}
+            onClick={async () => {
+              if (await act({ action: "ox_start", question })) setQuestion("");
+            }}
+          >
+            문제 내기
+          </button>
+        </div>
+      )}
+
+      <h3 className={styles.liveTitle}>🙋 질문함</h3>
+      <div className={styles.liveRow}>
+        <p className={styles.meta}>{view?.qOpen ? "질문 받는 중이에요" : "지금은 질문을 받지 않아요"}</p>
+        <button
+          type="button"
+          className={`btn btnSmall ${view?.qOpen ? "btnLight" : ""}`}
+          disabled={busy}
+          onClick={() => act({ action: view?.qOpen ? "q_close" : "q_open" })}
+        >
+          {view?.qOpen ? "그만 받기" : "질문 받기"}
+        </button>
+      </div>
+      {view?.shown ? (
+        <div className={styles.liveRow}>
+          <p className={styles.meta}>
+            전광판에 띄운 질문: <b>{view.shown.text}</b>
+          </p>
+          <button type="button" className="btn btnLight btnSmall" disabled={busy} onClick={() => act({ action: "q_unshow" })}>
+            내리기
+          </button>
+        </div>
+      ) : null}
+      {visible.length === 0 ? (
+        <p className={styles.meta}>아직 받은 질문이 없어요</p>
+      ) : (
+        <ul className={styles.questions}>
+          {visible.map((q) => (
+            <li key={q.id} className={view?.shown?.id === q.id ? styles.qShown : undefined}>
+              <p className={styles.qText}>{q.text}</p>
+              <p className={styles.qWho}>
+                {q.nickname ? `${q.nickname}님` : "별명 없음"} ·{" "}
+                {new Date(q.created_at).toLocaleTimeString("ko-KR", { timeZone: TZ, hour: "2-digit", minute: "2-digit" })}
+              </p>
+              <div className={styles.liveButtons}>
+                <button type="button" className="btn btnSmall" disabled={busy || view?.shown?.id === q.id} onClick={() => act({ action: "q_show", id: q.id })}>
+                  전광판에 띄우기
+                </button>
+                <button type="button" className="btn btnLight btnSmall" disabled={busy} onClick={() => act({ action: "q_hide", id: q.id }, "이 질문을 숨길까요? 목록과 전광판에서 사라져요")}>
+                  숨기기
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </article>
+  );
+}
+
 function CatHunt({ onLoggedOut }: { onLoggedOut: () => void }) {
   const [game, setGame] = useState<CatGame | null>(null);
   const [place, setPlace] = useState("any");

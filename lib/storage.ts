@@ -8,6 +8,8 @@ const KEYS = {
   codes: "dsd.joinedCodes",
   avatar: "dsd.avatar",
   plant: "dsd.plantWater",
+  voter: "dsd.voter",
+  oxPick: "dsd.oxPick",
 } as const;
 
 /** 저장한 값이 바뀌면 화면이 다시 읽도록 알리는 이벤트 이름 */
@@ -186,4 +188,32 @@ export function getPlantWater(): number {
 
 export function setPlantWater(n: number) {
   write(KEYS.plant, String(n));
+}
+
+/** 기기 번호: OX 한 표·질문 간격을 세는 데만 쓰는 무작위 글자 (사람을 알 수 없다) */
+export function getVoterId(): string {
+  let v = read(KEYS.voter);
+  if (!v || !/^[A-Za-z0-9-]{8,64}$/.test(v)) {
+    v = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `v${Date.now()}${Math.random().toString(36).slice(2)}`;
+    try {
+      window.localStorage.setItem(KEYS.voter, v);
+    } catch {
+      // 저장 못 하면 이번만 쓴다
+    }
+  }
+  return v;
+}
+
+/** 이번 OX 문제에서 내가 고른 답 */
+export function getOxPick(round: string): boolean | null {
+  try {
+    const o = JSON.parse(read(KEYS.oxPick) ?? "null") as { round?: string; pick?: boolean } | null;
+    return o && o.round === round && typeof o.pick === "boolean" ? o.pick : null;
+  } catch {
+    return null;
+  }
+}
+
+export function setOxPick(round: string, pick: boolean) {
+  write(KEYS.oxPick, JSON.stringify({ round, pick }));
 }

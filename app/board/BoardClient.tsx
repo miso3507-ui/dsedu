@@ -8,6 +8,8 @@ import RoomScene from "@/components/RoomScene";
 import { useCourses } from "@/components/useCourses";
 import { todayEvents } from "@/lib/village-events";
 import CatBanner from "@/components/CatBanner";
+import LiveBoard from "@/components/LiveBoard";
+import { useLive } from "@/lib/useLive";
 import { useCatGame } from "@/lib/useCatGame";
 import type { Reaction } from "@/lib/presence";
 import { BUILDING_NAMES, FLOORS } from "@/lib/buildings";
@@ -143,6 +145,15 @@ export default function BoardClient() {
     if (mapStatus === "ready") gameRef.current?.setCat(playing?.place === "village" ? { x: playing.x, y: playing.y } : null);
   }, [playing, mapStatus]);
 
+  // 강의 도우미: 공터 OX 팻말 + 아래쪽 큰 판
+  const { view: live } = useLive();
+  const oxKey = JSON.stringify(
+    live.ox ? { o: live.ox.o, x: live.ox.x, answer: live.ox.answer, open: live.ox.status === "open" } : null,
+  );
+  useEffect(() => {
+    if (mapStatus === "ready") gameRef.current?.setOx(JSON.parse(oxKey));
+  }, [oxKey, mapStatus]);
+
   // 오늘 교육이 있는 건물에 현수막
   useEffect(() => {
     if (mapStatus === "ready") gameRef.current?.setEvents(todayEvents(courses.courses));
@@ -156,6 +167,7 @@ export default function BoardClient() {
   return (
     <div className={styles.board}>
       <CatBanner game={catGame} />
+      <LiveBoard view={live} />
       <header className={styles.header}>
         <h1 className={styles.logo}>대신동</h1>
         <p className={styles.total}>
