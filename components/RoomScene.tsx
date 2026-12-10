@@ -57,9 +57,11 @@ type Props = {
   /** 숨은 고양이 (방 안 %). 누르면 그 자리로 가서 onCat */
   cat?: { x: number; y: number } | null;
   onCat?: () => void;
+  /** 둥실 떠오르는 리액션 이모지 */
+  floaters?: { id: number; emoji: string; x: number }[];
 };
 
-export default function RoomScene({ kind, label, children, onOpen, onSay, others, onPose, music, viewer, note, cat, onCat }: Props) {
+export default function RoomScene({ kind, label, children, onOpen, onSay, others, onPose, music, viewer, note, cat, onCat, floaters }: Props) {
   const [pose, setPose] = useState<Pose>({ type: "stand", x: 50, y: 10 });
   const [water, setWater] = useState(0);
   const [drops, setDrops] = useState(false);
@@ -177,6 +179,11 @@ export default function RoomScene({ kind, label, children, onOpen, onSay, others
         {floorItems(kind)}
         {drops ? <div className={styles.drops} aria-hidden="true" /> : null}
       </div>
+      {(floaters ?? []).map((f) => (
+        <span key={f.id} className={styles.floater} style={{ left: `${f.x}%` }} aria-hidden="true">
+          {f.emoji}
+        </span>
+      ))}
       {cat ? (
         <button
           type="button"

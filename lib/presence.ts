@@ -12,6 +12,7 @@ import type { Avatar } from "@/lib/storage";
 // - Broadcast "move": 걷는 동안의 위치·자세. 0.25초에 한 번.
 // - Broadcast "bye": 공간을 떠날 때 바로 지우라는 신호.
 // - Broadcast "say": 말풍선.
+// - Broadcast "react": 박수·리액션 이모지 (저장 안 함).
 // 받는 쪽은 명단에서 잠깐 빠져도(재연결·한도) 몇 초 동안 그대로 보여 줘서 깜빡이지 않는다.
 
 export type Pose = "stand" | "sit" | "lie" | "swim";
@@ -31,6 +32,13 @@ export type PeerState = {
 export type Peer = Omit<PeerState, "t"> & { id: string };
 
 export const CHAT_MAX = 40;
+
+/** 회의실·교육장·강당 리액션 */
+export const REACTIONS = ["👏", "😂", "💡", "❤️"] as const;
+export type Reaction = (typeof REACTIONS)[number];
+const isReaction = (v: unknown): v is Reaction => typeof v === "string" && (REACTIONS as readonly string[]).includes(v);
+/** 한 사람이 이보다 자주 보내지 않는다 */
+const REACT_GAP_MS = 400;
 const MOVE_MS = 250;
 const TRACK_MS = 2000;
 const BUBBLE_MS = 4000;
@@ -69,6 +77,7 @@ type Listener = {
   move: (payload: Payload) => void;
   bye: (payload: Payload) => void;
   say: (payload: Payload) => void;
+  react?: (payload: Payload) => void;
   status: (online: boolean) => void;
 };
 
@@ -106,6 +115,7 @@ function hubFor(name: string): Hub {
     .on("broadcast", { event: "move" }, ({ payload }) => each((l) => l.move(payload)))
     .on("broadcast", { event: "bye" }, ({ payload }) => each((l) => l.bye(payload)))
     .on("broadcast", { event: "say" }, ({ payload }) => each((l) => l.say(payload)))
+    .on("broadcast", { event: "react" }, ({ payload }) => each((l) => l.react?.(payload)))
     .subscribe((status) => {
       if (status === "SUBSCRIBED") {
         hub.online = true;
@@ -140,6 +150,9 @@ function attach(name: string, l: Listener) {
     },
     send(text: string) {
       broadcast("say", { id: TAB_ID, text });
+    },
+    react(emoji: Reaction) {
+      broadcast("react", { id: TAB_ID, emoji });
     },
     detach() {
       hub.listeners.delete(l);
@@ -283,6 +296,7 @@ export function useSpace(
   space: string | null,
   me: { nickname: string; avatar: Avatar } | null,
   onSay?: (id: string, text: string) => void,
+  onReact?: (emoji: Reaction) => void,
 ) {
   const [peers, setPeers] = useState<Peer[]>([]);
   const [bubbles, setBubbles] = useState<Record<string, string>>({});
@@ -296,6 +310,11 @@ export function useSpace(
   useEffect(() => {
     onSayRef.current = onSay;
   }, [onSay]);
+  const onReactRef = useRef(onReact);
+  useEffect(() => {
+    onReactRef.current = onReact;
+  }, [onReact]);
+  const lastReactRef = useRef(0);
   const meRef = useRef(me);
   useEffect(() => {
     meRef.current = me;
@@ -310,6 +329,9 @@ export function useSpace(
       move: (payload) => roster.move(payload),
       bye: (payload) => roster.bye(payload),
       status: setOnline,
+      react: (payload) => {
+        if (isReaction(payload?.emoji)) onReactRef.current?.(payload.emoji);
+      },
       say: (payload) => {
         const id = typeof payload?.id === "string" ? payload.id : "";
         const text = clean(payload?.text, CHAT_MAX);
@@ -381,7 +403,16 @@ export function useSpace(
     if (t) linkRef.current?.send(t);
   }, []);
 
-  return { peers, bubbles, online, update, say };
+  /** 같은 공간 사람들에게 리액션을 보낸다. 너무 자주 누르면 false (내 화면에는 부르는 쪽이 띄운다) */
+  const react = useCallback((emoji: Reaction) => {
+    const now = Date.now();
+    if (now - lastReactRef.current < REACT_GAP_MS) return false;
+    lastReactRef.current = now;
+    linkRef.current?.react(emoji);
+    return true;
+  }, []);
+
+  return { peers, bubbles, online, update, say, react };
 }
 
 export type HeardSay = { key: number; space: string; id: string; nickname: string; text: string };
@@ -390,13 +421,21 @@ export type HeardSay = { key: number; space: string; id: string; nickname: strin
  * 전광판(/board)용: 여러 공간을 보기만 한다. 나는 track하지 않아서 아무에게도 보이지 않는다.
  * peersBySpace[공간] = 그 공간 사람들, onSay로 들은 말풍선을 알려 준다.
  */
-export function useWatch(spaces: string[], onSay?: (s: HeardSay) => void) {
+export function useWatch(
+  spaces: string[],
+  onSay?: (s: HeardSay) => void,
+  onReact?: (space: string, emoji: Reaction) => void,
+) {
   const [peersBySpace, setPeersBySpace] = useState<Record<string, Peer[]>>({});
   const [online, setOnline] = useState(false);
   const onSayRef = useRef(onSay);
   useEffect(() => {
     onSayRef.current = onSay;
   }, [onSay]);
+  const onReactRef = useRef(onReact);
+  useEffect(() => {
+    onReactRef.current = onReact;
+  }, [onReact]);
   const key = spaces.join(",");
 
   useEffect(() => {
@@ -412,6 +451,9 @@ export function useWatch(spaces: string[], onSay?: (s: HeardSay) => void) {
         bye: (payload) => roster.bye(payload),
         status: (on) => {
           if (on) setOnline(true);
+        },
+        react: (payload) => {
+          if (isReaction(payload?.emoji)) onReactRef.current?.(space, payload.emoji);
         },
         say: (payload) => {
           const id = typeof payload?.id === "string" ? payload.id : "";

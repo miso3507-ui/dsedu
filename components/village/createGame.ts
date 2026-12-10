@@ -3,6 +3,7 @@ import type { BuildingId } from "@/lib/buildings";
 import { BUILDING_NAMES } from "@/lib/buildings";
 import { avatarDataUri } from "@/lib/avatar-svg";
 import { CAT_DATA_URI } from "@/lib/cat";
+import { skyNow, type Sky } from "@/lib/village-sky";
 import type { Avatar } from "@/lib/storage";
 import {
   BENCHES,
@@ -76,6 +77,8 @@ export type VillageController = {
 };
 
 const STEP_MS = 150;
+/** 12월에 크리스마스트리가 되는 나무 (본사 오른쪽 앞) */
+const XMAS_TREE = { x: 14, y: 7 };
 const COLORS = {
   grassA: 0x9bd17a,
   grassB: 0x93ca71,
@@ -161,6 +164,7 @@ class VillageScene extends Phaser.Scene {
     this.drawTrees();
     this.drawBenches();
     this.drawPlayground();
+    this.drawSky();
     if (!this.opts.viewer) {
       this.soccer = this.makeBall("soccer", SOCCER_HOME.x, SOCCER_HOME.y);
       this.basket = this.makeBall("basket", BASKET_HOME.x, BASKET_HOME.y);
@@ -345,6 +349,10 @@ class VillageScene extends Phaser.Scene {
       for (let x = 0; x < COLS; x++) {
         if (GRID[y][x] !== "tree") continue;
         const { x: cx, y: cy } = center({ x, y });
+        if (this.sky.xmas && x === XMAS_TREE.x && y === XMAS_TREE.y) {
+          this.drawXmasTree(cx, cy);
+          continue;
+        }
         const g = this.add.graphics().setDepth(cy + 8);
         g.fillStyle(0x000000, 0.12);
         g.fillEllipse(cx, cy + 12, 24, 7);
@@ -356,6 +364,69 @@ class VillageScene extends Phaser.Scene {
         g.fillCircle(cx - 4, cy - 9, 9);
         g.fillCircle(cx + 6, cy - 4, 7);
       }
+    }
+  }
+
+  /** 12월: 본사 앞 나무가 크리스마스트리가 된다. 전구는 번갈아 반짝이고 밤에는 환하다 */
+  private drawXmasTree(cx: number, cy: number) {
+    const g = this.add.graphics().setDepth(cy + 8);
+    g.fillStyle(0x000000, 0.12);
+    g.fillEllipse(cx, cy + 13, 26, 7);
+    g.fillStyle(COLORS.trunk, 1);
+    g.fillRect(cx - 3, cy + 6, 6, 8);
+    g.fillStyle(0x2f8f4e, 1);
+    g.fillTriangle(cx - 15, cy + 8, cx + 15, cy + 8, cx, cy - 8);
+    g.fillTriangle(cx - 12, cy - 1, cx + 12, cy - 1, cx, cy - 16);
+    g.fillTriangle(cx - 9, cy - 9, cx + 9, cy - 9, cx, cy - 23);
+    if (this.sky.snow) {
+      g.fillStyle(0xffffff, 0.9);
+      g.fillTriangle(cx - 4, cy - 17, cx + 4, cy - 17, cx, cy - 23);
+    }
+    // 별
+    g.fillStyle(0xffd23f, 1);
+    const star = Array.from({ length: 10 }, (_, i) => {
+      const r = i % 2 === 0 ? 5 : 2.2;
+      const ang = -Math.PI / 2 + (i * Math.PI) / 5;
+      return new Phaser.Math.Vector2(cx + Math.cos(ang) * r, cy - 25 + Math.sin(ang) * r);
+    });
+    g.fillPoints(star, true);
+    const bulbs: [number, number][] = [
+      [-8, 4], [3, 5], [10, 3], [-5, -4], [6, -5], [-2, -12], [4, -13],
+    ];
+    const colors = [0xe85d75, 0xffd23f, 0x5b8fd6, 0xffffff];
+    const light = (phase: number) => {
+      const lg = this.add.graphics().setDepth(99991);
+      bulbs.forEach(([dx, dy], i) => {
+        if (i % 2 !== phase) return;
+        lg.fillStyle(colors[i % colors.length], 0.35);
+        lg.fillCircle(cx + dx, cy + dy, 5);
+        lg.fillStyle(colors[i % colors.length], 1);
+        lg.fillCircle(cx + dx, cy + dy, 2);
+      });
+      return lg;
+    };
+    const a = light(0);
+    const b = light(1);
+    // 낮에도 보이게 트리 위에 한 벌 더 (어둠 아래)
+    const day = this.add.graphics().setDepth(cy + 9);
+    bulbs.forEach(([dx, dy], i) => {
+      day.fillStyle(colors[i % colors.length], 1);
+      day.fillCircle(cx + dx, cy + dy, 2);
+    });
+    let on = true;
+    this.time.addEvent({
+      delay: 600,
+      loop: true,
+      callback: () => {
+        on = !on;
+        a.setVisible(on);
+        b.setVisible(!on);
+      },
+    });
+    b.setVisible(false);
+    for (const lg of [a, b]) {
+      lg.setAlpha(this.sky.night);
+      this.glows.push(lg);
     }
   }
 
@@ -871,10 +942,54 @@ class VillageScene extends Phaser.Scene {
 
   /** 건물 그림 (가로 보기에서는 지붕이 위로 오게 돌려 세운다) */
   private buildingObjs: Phaser.GameObjects.Container[] = [];
+  /** 지금 하늘 (밤낮·계절) */
+  private sky: Sky = skyNow();
+  private skyRect: Phaser.GameObjects.Rectangle | null = null;
+  /** 밤에 켜지는 불들 (밤일수록 진하게) */
+  private glows: Phaser.GameObjects.GameObject[] = [];
+
+  /** 마을 위에 밤낮 색을 덮고, 겨울이면 눈을 뿌린다. 1분마다 다시 계산한다 */
+  private drawSky() {
+    this.skyRect = this.add
+      .rectangle(-1000, -1000, COLS * TILE + 2000, ROWS * TILE + 2000, this.sky.tint, this.sky.alpha)
+      .setOrigin(0)
+      .setDepth(99990);
+    if (this.sky.snow) {
+      if (!this.textures.exists("snowflake")) {
+        const t = this.make.graphics({ x: 0, y: 0 }, false);
+        t.fillStyle(0xffffff, 1);
+        t.fillCircle(3, 3, 3);
+        t.generateTexture("snowflake", 6, 6);
+        t.destroy();
+      }
+      this.add
+        .particles(0, 0, "snowflake", {
+          x: { min: -40, max: COLS * TILE + 40 },
+          y: { min: -20, max: ROWS * TILE },
+          lifespan: { min: 4000, max: 7000 },
+          speedY: { min: 14, max: 34 },
+          speedX: { min: -10, max: 10 },
+          scale: { min: 0.4, max: 1.1 },
+          alpha: { start: 0.95, end: 0, ease: "Quad.easeIn" },
+          frequency: 30,
+          quantity: 1,
+        })
+        .setDepth(99992);
+    }
+    this.time.addEvent({ delay: 60_000, loop: true, callback: () => this.applySky() });
+  }
+
+  private applySky() {
+    const next = skyNow();
+    this.sky = { ...next, snow: this.sky.snow, xmas: this.sky.xmas };
+    this.skyRect?.setFillStyle(next.tint, next.alpha);
+    for (const g of this.glows) (g as Phaser.GameObjects.Container).setAlpha(next.night);
+  }
 
   private drawBuildings() {
     for (const o of this.buildingObjs) o.destroy();
     this.buildingObjs = [];
+    this.glows = this.glows.filter((g) => g.active);
     for (const b of BUILDING_SPOTS) {
       const cx = (b.x + b.w / 2) * TILE;
       const cy = (b.y + b.h / 2) * TILE;
@@ -900,6 +1015,12 @@ class VillageScene extends Phaser.Scene {
       g.fillRoundedRect(x, y + 6, w, h * 0.42, 16);
       g.fillStyle(0xffffff, 0.18);
       g.fillRoundedRect(x + 8, y + 12, w - 16, 8, 4);
+      if (this.sky.snow) {
+        // 겨울: 지붕에 눈이 소복이
+        g.fillStyle(0xffffff, 0.96);
+        g.fillRoundedRect(x + 2, y + 3, w - 4, 13, { tl: 16, tr: 16, bl: 6, br: 6 });
+        for (let i = 0; i < Math.floor(w / 26); i++) g.fillCircle(x + 14 + i * 26, y + 16, 5);
+      }
 
       // 문 (세로 보기는 실제 문 칸 위, 가로 보기는 가운데 아래)
       const doorX = this.landscape ? 0 : b.door.x * TILE + TILE / 2 - cx;
@@ -907,9 +1028,11 @@ class VillageScene extends Phaser.Scene {
       // 창문
       const winY = wallTop + 14;
       const winCount = Math.max(2, Math.floor((w - 40) / 46));
+      const wins: number[] = [];
       for (let i = 0; i < winCount; i++) {
         const wx = x + 20 + (i * (w - 40)) / Math.max(1, winCount - 1) - 10;
         if (Math.abs(wx + 10 - doorX) < 26) continue;
+        wins.push(wx);
         g.fillStyle(0xbfe6f5, 1);
         g.fillRoundedRect(wx, winY, 20, 18, 5);
         g.lineStyle(2, 0x8a6244, 1);
@@ -933,6 +1056,24 @@ class VillageScene extends Phaser.Scene {
       const c = this.add.container(cx, cy, [g, sign, label]).setDepth((b.y + b.h) * TILE);
       c.setRotation(this.upright());
       this.buildingObjs.push(c);
+
+      // 밤에 켜지는 불: 창문과 문 위 등 (어둠 위에 그려서 환하게 보인다)
+      const lg = this.add.graphics();
+      for (const wx of wins) {
+        lg.fillStyle(0xffd76a, 0.28);
+        lg.fillCircle(wx + 10, winY + 9, 20);
+        lg.fillStyle(0xffeaa6, 1);
+        lg.fillRoundedRect(wx, winY, 20, 18, 5);
+        lg.lineStyle(2, 0x8a6244, 1);
+        lg.strokeRoundedRect(wx, winY, 20, 18, 5);
+      }
+      lg.fillStyle(0xffd76a, 0.35);
+      lg.fillCircle(doorX, y + h - 38, 16);
+      lg.fillStyle(0xfff3c4, 1);
+      lg.fillCircle(doorX, y + h - 38, 4);
+      const glow = this.add.container(cx, cy, [lg]).setDepth(99991).setRotation(this.upright()).setAlpha(this.sky.night);
+      this.buildingObjs.push(glow);
+      this.glows.push(glow);
     }
   }
 

@@ -15,7 +15,8 @@ import { useCourses } from "@/components/useCourses";
 import { useMe, type Me } from "@/components/useNickname";
 import { BUILDING_NAMES, FLOORS, findFloor, type BuildingId, type Floor, type RoomKind } from "@/lib/buildings";
 import type { PublicCourse } from "@/lib/courses";
-import { useSpace } from "@/lib/presence";
+import { REACTIONS, useSpace } from "@/lib/presence";
+import { useFloaters } from "@/lib/useFloaters";
 import { useRoomNotes } from "@/lib/useRoomNotes";
 import CatBanner from "@/components/CatBanner";
 import { useCatGame } from "@/lib/useCatGame";
@@ -299,7 +300,9 @@ function HallPlace({
   // 같은 층 사람들 (Realtime). 층을 고르기 전(로비)에는 아무 데도 들어가지 않는다
   const space = findFloor(building, floorNo) ? `${building}-${floorNo}` : null;
   const notes = useRoomNotes();
-  const { peers, bubbles, update, say } = useSpace(space, me);
+  // 회의실·교육장·강당: 리액션을 누르면 같은 방 모두의 화면에 이모지가 떠오른다
+  const { floaters, pop } = useFloaters();
+  const { peers, bubbles, update, say, react } = useSpace(space, me, undefined, pop);
   const onPose = useCallback((p: RoomPose) => update({ x: p.x, y: p.y, pose: p.pose }), [update]);
   useEffect(() => {
     update({ held });
@@ -379,6 +382,7 @@ function HallPlace({
         onSay={setBubble}
         onPose={onPose}
         music={song !== null}
+        floaters={floaters}
         cat={
           cat.game?.status === "playing" && cat.game.place === `${building}-${current.floor}`
             ? { x: cat.game.x, y: cat.game.y }
@@ -416,6 +420,23 @@ function HallPlace({
       </RoomScene>
 
       <section className={styles.panel}>
+        {current.kind === "meeting" || current.kind === "classroom" || current.kind === "hall" ? (
+          <div className={styles.reactions} role="group" aria-label="리액션 보내기">
+            {REACTIONS.map((e) => (
+              <button
+                key={e}
+                type="button"
+                className={styles.reaction}
+                aria-label={`${e} 보내기`}
+                onClick={() => {
+                  if (react(e)) pop(e);
+                }}
+              >
+                {e}
+              </button>
+            ))}
+          </div>
+        ) : null}
         {HINTS[current.kind] ? <p className={styles.hint}>✨ {HINTS[current.kind]}</p> : null}
         <div className={styles.list}>
           {status === "loading" && here.length === 0 ? <Loading /> : null}

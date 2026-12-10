@@ -264,3 +264,27 @@
   font-size: 16px;
   text-align: center;
 }
+
+/* 회의실·교육장·강당 리액션 버튼 */
+.reactions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.reaction {
+  width: 56px;
+  height: 48px;
+  border: 3px solid #efe3c8;
+  border-radius: 999px;
+  background: #fff;
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+  transition: transform 0.1s;
+}
+
+.reaction:active {
+  transform: scale(0.88);
+}

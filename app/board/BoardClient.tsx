@@ -9,6 +9,7 @@ import { useCourses } from "@/components/useCourses";
 import { todayEvents } from "@/lib/village-events";
 import CatBanner from "@/components/CatBanner";
 import { useCatGame } from "@/lib/useCatGame";
+import type { Reaction } from "@/lib/presence";
 import { BUILDING_NAMES, FLOORS } from "@/lib/buildings";
 import { formatCourseWhen, kstDateKey } from "@/lib/date";
 import { useWatch, type HeardSay } from "@/lib/presence";
@@ -71,7 +72,17 @@ export default function BoardClient() {
     }
     setFeed((f) => [{ ...s, at: Date.now() }, ...f].slice(0, FEED_MAX));
   }, []);
-  const { peersBySpace, online } = useWatch(SPACES, onSay);
+  // 방마다 떠오르는 리액션 이모지
+  const [floatersBySpace, setFloatersBySpace] = useState<Record<string, { id: number; emoji: string; x: number }[]>>({});
+  const onReact = useCallback((space: string, emoji: Reaction) => {
+    const f = { id: Date.now() + Math.random(), emoji, x: 12 + Math.random() * 76 };
+    setFloatersBySpace((cur) => ({ ...cur, [space]: [...(cur[space] ?? []).slice(-19), f] }));
+    setTimeout(
+      () => setFloatersBySpace((cur) => ({ ...cur, [space]: (cur[space] ?? []).filter((o) => o.id !== f.id) })),
+      2000,
+    );
+  }, []);
+  const { peersBySpace, online } = useWatch(SPACES, onSay, onReact);
   const notes = useRoomNotes();
 
   // 시계, 그리고 30초 지난 말은 목록에서 뺀다
@@ -200,6 +211,7 @@ export default function BoardClient() {
                     viewer
                     note={notes[space]}
                     cat={playing?.place === space ? { x: playing.x, y: playing.y } : null}
+                    floaters={floatersBySpace[space]}
                     others={people.map((p) => ({
                       id: p.id,
                       x: p.x,
