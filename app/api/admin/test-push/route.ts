@@ -1,7 +1,7 @@
 import { connection, NextResponse } from "next/server";
 import { sendNotification, setVapidDetails, WebPushError } from "web-push";
 import { isAdmin } from "@/lib/admin";
-import { readEnv, requireEnv } from "@/lib/env";
+import { readEnv } from "@/lib/env";
 
 // 관리자 전용: 지금 이 기기로 테스트 알림을 한 번 보낸다. 알림 주소는 저장하지 않는다.
 export async function POST(req: Request) {
@@ -18,11 +18,17 @@ export async function POST(req: Request) {
   ) {
     return NextResponse.json({ error: "알림 주소가 이상해요" }, { status: 400 });
   }
+  const pub = readEnv(process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY);
+  const priv = readEnv(process.env.VAPID_PRIVATE_KEY);
+  if (!pub || !priv) {
+    const missing = [!pub && "NEXT_PUBLIC_VAPID_PUBLIC_KEY", !priv && "VAPID_PRIVATE_KEY"].filter(Boolean).join(", ");
+    return NextResponse.json({ error: `Vercel에 ${missing} 값이 없어요 (Redeploy 했는지도 확인)` }, { status: 500 });
+  }
   try {
     setVapidDetails(
       `https://${readEnv(process.env.VERCEL_PROJECT_PRODUCTION_URL) ?? "dsedu.vercel.app"}`,
-      requireEnv("NEXT_PUBLIC_VAPID_PUBLIC_KEY", process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY),
-      requireEnv("VAPID_PRIVATE_KEY", process.env.VAPID_PRIVATE_KEY),
+      pub,
+      priv,
     );
     await sendNotification(
       { endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth } },
@@ -37,13 +43,19 @@ export async function POST(req: Request) {
   } catch (err) {
     console.error("[api/admin/test-push]", err);
     const status = err instanceof WebPushError ? err.statusCode : 0;
-    // 403: 키 짝이 안 맞음(Vercel 키를 바꾼 뒤 예전 구독) / 404·410: 주소가 없어짐
+    // 403: 비밀 키와 공개 키 짝이 안 맞음 / 404·410: 주소가 없어짐
     const error =
       status === 403
-        ? "키가 맞지 않아요. 휴대폰 브라우저의 사이트 데이터를 지우고 다시 해 주세요"
+        ? "Vercel의 VAPID_PRIVATE_KEY가 새 공개 키와 짝이 아니에요. .env.local의 값으로 다시 넣고 Redeploy 해 주세요"
         : status === 404 || status === 410
           ? "알림 주소가 없어졌어요. 다시 눌러 주세요"
-          : "보내지 못했어요. Vercel의 VAPID 키 두 개를 확인해 주세요";
+          : status
+            ? `보내지 못했어요 (알림 서버 응답 ${status}). 비밀 키가 새 공개 키와 짝인지 확인해 주세요`
+            : /private key/i.test(String(err))
+              ? "Vercel의 VAPID_PRIVATE_KEY 형식이 이상해요. 값만(= 뒤만) 빈칸 없이 다시 넣고 Redeploy 해 주세요"
+              : /public key/i.test(String(err))
+                ? "Vercel의 NEXT_PUBLIC_VAPID_PUBLIC_KEY 형식이 이상해요. 다시 넣고 Redeploy 해 주세요"
+                : "보내지 못했어요. 잠시 뒤 다시 눌러 주세요";
     return NextResponse.json({ error }, { status: 500 });
   }
 }
