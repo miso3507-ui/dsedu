@@ -1,5 +1,5 @@
 import "server-only";
-import { EMPTY_LIVE, LIVE_CHANNEL, LIVE_EVENT, OX_MAX_MS, QA_SHOW, type LiveView } from "@/lib/live";
+import { EMPTY_LIVE, LIVE_CHANNEL, LIVE_EVENT, OX_MAX_MS, QA_SHOW, WINNERS_MAX, type LiveView } from "@/lib/live";
 import { getServerSupabase } from "@/lib/supabase/server";
 
 export const STATE_COLUMNS = "timer_ends_at, timer_label, ox_round, ox_question, ox_status, ox_answer, ox_started_at, q_open, q_shown";
@@ -55,6 +55,18 @@ export async function readLive(): Promise<LiveView> {
       o,
       x,
     };
+    // 정답 공개: 맞힌 사람 별명 (마지막으로 고른 답 기준, 먼저 고른 순)
+    if (row.ox_status === "revealed" && row.ox_answer !== null) {
+      const { data: w } = await sb
+        .from("ox_votes")
+        .select("nickname")
+        .eq("round", row.ox_round)
+        .eq("pick", row.ox_answer)
+        .not("nickname", "is", null)
+        .order("created_at", { ascending: true })
+        .limit(WINNERS_MAX);
+      view.ox.winners = (w ?? []).map((r) => r.nickname as string);
+    }
   }
   if (row.q_shown) {
     const q = await sb.from("live_questions").select("id, text, nickname, hidden").eq("id", row.q_shown).maybeSingle();

@@ -412,6 +412,7 @@ function LiveHelper({ onLoggedOut }: { onLoggedOut: () => void }) {
             <b>{ox.question}</b> · O {ox.o}명 · X {ox.x}명
             {ox.answer !== null ? ` · 정답 ${ox.answer ? "O" : "X"} 공개함` : " · 고르는 중"}
           </p>
+          {ox.winners?.length ? <p className={styles.meta}>🏆 맞힌 사람: {ox.winners.join(", ")}</p> : null}
           <div className={styles.liveButtons}>
             {ox.status === "open" ? (
               <>

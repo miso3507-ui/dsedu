@@ -12,6 +12,8 @@ export const OX_MAX = 60;
 /** 이보다 오래된 OX 문제는 감춘다 */
 export const OX_MAX_MS = 2 * 60 * 60_000;
 export const QUESTION_MAX = 100;
+/** 맞힌 사람 별명을 이만큼까지 보여 준다 */
+export const WINNERS_MAX = 40;
 export const ANSWER_MAX = 200;
 /** 직원에게 보여 주는 답변 수 (최근 것부터) */
 export const QA_SHOW = 20;
@@ -21,7 +23,16 @@ export const QUESTION_GAP_MS = 15_000;
 /** 화면에 보내는 지금 상태 */
 export type LiveView = {
   timer: { endsAt: string; label: string } | null;
-  ox: { round: string; question: string; status: "open" | "revealed"; answer: boolean | null; o: number; x: number } | null;
+  ox: {
+    round: string;
+    question: string;
+    status: "open" | "revealed";
+    answer: boolean | null;
+    o: number;
+    x: number;
+    /** 정답 공개 뒤: 맞힌 사람 별명 (먼저 고른 순, 최대 WINNERS_MAX명) */
+    winners?: string[];
+  } | null;
   /** 질문 받는 중인지 */
   qOpen: boolean;
   /** 전광판에 띄운 질문 */

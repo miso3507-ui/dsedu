@@ -2,7 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { CatGame } from "@/lib/cat";
-import { QUESTION_MAX, timeLeft, timerVisible, type LiveView } from "@/lib/live";
+import {
+  QUESTION_MAX,
+  timeLeft,
+  timerVisible,
+  type LiveView,
+} from "@/lib/live";
 import { getOxPick, setOxPick, STORAGE_EVENT } from "@/lib/storage";
 import styles from "./LiveBar.module.css";
 
@@ -12,7 +17,11 @@ type Props = {
   cat: CatGame | null;
   top?: number;
   nickname: string | null;
-  vote: (round: string, pick: boolean, nickname: string | null) => Promise<boolean>;
+  vote: (
+    round: string,
+    pick: boolean,
+    nickname: string | null,
+  ) => Promise<boolean>;
   ask: (text: string, nickname: string | null) => Promise<string | null>;
   /** OX를 골랐을 때 (마을: 공터로 걸어간다) */
   onPick?: (pick: boolean) => void;
@@ -26,7 +35,15 @@ const PEEK_MS = 4000;
  * 화면 위 작은 칩 한 줄: ⏰ 타이머 · OX 퀴즈 · 🙋 질문 · 🐱 고양이.
  * 새 소식이 오면 그 칩이 4초 동안 펼쳐지고, 누르면 다시 펼치거나 접는다. 마을을 덜 가린다.
  */
-export default function LiveBar({ view, cat, top = 64, nickname, vote, ask, onPick }: Props) {
+export default function LiveBar({
+  view,
+  cat,
+  top = 64,
+  nickname,
+  vote,
+  ask,
+  onPick,
+}: Props) {
   const [now, setNow] = useState(0);
   const [pick, setPick] = useState<boolean | null>(null);
   const [asking, setAsking] = useState(false);
@@ -59,10 +76,16 @@ export default function LiveBar({ view, cat, top = 64, nickname, vote, ask, onPi
 
   // 소식마다 열쇠: 바뀌면 그 칩을 잠깐 펼친다 (처음 들어왔을 때 이미 있던 것도 한 번 보여 준다)
   const keys: Record<Kind, string | null> = {
-    timer: showTimer && view.timer ? `${view.timer.endsAt}-${left ? "run" : "done"}` : null,
+    timer:
+      showTimer && view.timer
+        ? `${view.timer.endsAt}-${left ? "run" : "done"}`
+        : null,
     ox: view.ox ? `${view.ox.round}-${view.ox.status}` : null,
     // 질문 받기를 켰거나 새 답변이 달리면
-    q: view.qOpen || view.qa.length ? `${view.qOpen}-${view.qa[0]?.id ?? 0}-${view.qa[0]?.answered_at ?? ""}` : null,
+    q:
+      view.qOpen || view.qa.length
+        ? `${view.qOpen}-${view.qa[0]?.id ?? 0}-${view.qa[0]?.answered_at ?? ""}`
+        : null,
     cat: cat ? `${cat.round}-${cat.status}` : null,
   };
   const keyStr = JSON.stringify(keys);
@@ -70,18 +93,26 @@ export default function LiveBar({ view, cat, top = 64, nickname, vote, ask, onPi
     const k = JSON.parse(keyStr) as Record<Kind, string | null>;
     const before = seenRef.current;
     seenRef.current = k;
-    const fresh = (["ox", "cat", "timer", "q"] as Kind[]).find((n) => k[n] && (!before || before[n] !== k[n]));
+    const fresh = (["ox", "cat", "timer", "q"] as Kind[]).find(
+      (n) => k[n] && (!before || before[n] !== k[n]),
+    );
     if (fresh) {
       setOpen(fresh);
       if (peekRef.current) clearTimeout(peekRef.current);
-      peekRef.current = setTimeout(() => setOpen((o) => (o === fresh ? null : o)), PEEK_MS);
+      peekRef.current = setTimeout(
+        () => setOpen((o) => (o === fresh ? null : o)),
+        PEEK_MS,
+      );
     }
     // 사라진 소식이 펼쳐져 있으면 접는다
     setOpen((o) => (o && !k[o] ? null : o));
   }, [keyStr]);
-  useEffect(() => () => {
-    if (peekRef.current) clearTimeout(peekRef.current);
-  }, []);
+  useEffect(
+    () => () => {
+      if (peekRef.current) clearTimeout(peekRef.current);
+    },
+    [],
+  );
 
   if (!keys.timer && !keys.ox && !keys.q && !keys.cat) return null;
 
@@ -106,16 +137,34 @@ export default function LiveBar({ view, cat, top = 64, nickname, vote, ask, onPi
 
   const ox = view.ox;
   const chips: { k: Kind; label: string; alert?: boolean }[] = [];
-  if (keys.timer && view.timer) chips.push({ k: "timer", label: left ? `⏰ ${left}` : "⏰ 끝!", alert: !left });
+  if (keys.timer && view.timer)
+    chips.push({
+      k: "timer",
+      label: left ? `⏰ ${left}` : "⏰ 끝!",
+      alert: !left,
+    });
   if (ox) {
     chips.push({
       k: "ox",
-      label: ox.status === "revealed" ? `정답 ${ox.answer ? "O" : "X"}` : pick === null ? "OX 퀴즈" : `내 답 ${pick ? "O" : "X"}`,
+      label:
+        ox.status === "revealed"
+          ? `정답 ${ox.answer ? "O" : "X"}`
+          : pick === null
+            ? "OX 퀴즈"
+            : `내 답 ${pick ? "O" : "X"}`,
       alert: ox.status === "open" && pick === null,
     });
   }
-  if (keys.q) chips.push({ k: "q", label: view.qa.length ? `💬 ${view.qa.length}` : "🙋 질문" });
-  if (cat) chips.push({ k: "cat", label: cat.status === "playing" ? "🐱 찾기" : "🐱 🎉" });
+  if (keys.q)
+    chips.push({
+      k: "q",
+      label: view.qa.length ? `💬 ${view.qa.length}` : "🙋 질문",
+    });
+  if (cat)
+    chips.push({
+      k: "cat",
+      label: cat.status === "playing" ? "🐱 찾기" : "🐱 🎉",
+    });
 
   return (
     <>
@@ -135,10 +184,14 @@ export default function LiveBar({ view, cat, top = 64, nickname, vote, ask, onPi
         </div>
 
         {open === "timer" && view.timer ? (
-          <div className={`bubble ${styles.panel} ${left ? "" : styles.done}`} role="timer">
+          <div
+            className={`bubble ${styles.panel} ${left ? "" : styles.done}`}
+            role="timer"
+          >
             {left ? (
               <>
-                ⏰ {view.timer.label} <b className={styles.clock}>{left}</b> 남았어요
+                ⏰ {view.timer.label} <b className={styles.clock}>{left}</b>{" "}
+                남았어요
               </>
             ) : (
               <>⏰ {view.timer.label} 끝! 교육장으로 돌아와 주세요</>
@@ -153,7 +206,11 @@ export default function LiveBar({ view, cat, top = 64, nickname, vote, ask, onPi
             </p>
             {ox.status === "open" ? (
               <>
-                {onPick ? <p className={styles.small}>공터 오른쪽은 O, 왼쪽은 X예요. 걸어가 서면 답이 돼요</p> : null}
+                {onPick ? (
+                  <p className={styles.small}>
+                    공터 오른쪽은 O, 왼쪽은 X예요. 걸어가 서면 답이 돼요
+                  </p>
+                ) : null}
                 <div className={styles.oxButtons}>
                   <button
                     type="button"
@@ -177,11 +234,26 @@ export default function LiveBar({ view, cat, top = 64, nickname, vote, ask, onPi
                 </div>
               </>
             ) : (
-              <p className={styles.result}>
-                정답은 <b>{ox.answer ? "O" : "X"}</b>!{" "}
-                {pick === null ? "" : pick === ox.answer ? "맞혔어요 🎉" : "아쉬워요 🥲"}{" "}
-                <span className={styles.count}>맞힌 사람 {ox.answer ? ox.o : ox.x}명</span>
-              </p>
+              <>
+                <p className={styles.result}>
+                  정답은 <b>{ox.answer ? "O" : "X"}</b>!{" "}
+                  {pick === null
+                    ? ""
+                    : pick === ox.answer
+                      ? "맞혔어요 🎉"
+                      : "아쉬워요 🥲"}{" "}
+                  <span className={styles.count}>
+                    맞힌 사람 {ox.answer ? ox.o : ox.x}명
+                  </span>
+                </p>
+                {ox.winners?.length ? (
+                  <Winners
+                    names={ox.winners}
+                    total={ox.answer ? ox.o : ox.x}
+                    me={nickname}
+                  />
+                ) : null}
+              </>
             )}
           </div>
         ) : null}
@@ -191,7 +263,11 @@ export default function LiveBar({ view, cat, top = 64, nickname, vote, ask, onPi
             {view.qOpen ? (
               <div className={styles.askRow}>
                 <span>🙋 질문을 받고 있어요</span>
-                <button type="button" className="btn btnSmall" onClick={() => setAsking(true)}>
+                <button
+                  type="button"
+                  className="btn btnSmall"
+                  onClick={() => setAsking(true)}
+                >
                   질문 쓰기
                 </button>
               </div>
@@ -201,7 +277,10 @@ export default function LiveBar({ view, cat, top = 64, nickname, vote, ask, onPi
                 {view.qa.map((q) => (
                   <li key={q.id}>
                     <p className={styles.qaQ}>
-                      <b>Q.</b> {q.text} <span className={styles.count}>· {q.nickname ?? "직원"}님</span>
+                      <b>Q.</b> {q.text}{" "}
+                      <span className={styles.count}>
+                        · {q.nickname ?? "직원"}님
+                      </span>
                     </p>
                     <p className={styles.qaA}>
                       <b>A.</b> {q.answer}
@@ -210,13 +289,18 @@ export default function LiveBar({ view, cat, top = 64, nickname, vote, ask, onPi
                 ))}
               </ul>
             ) : (
-              <p className={styles.small}>답변이 달리면 여기에서 모두 같이 볼 수 있어요</p>
+              <p className={styles.small}>
+                답변이 달리면 여기에서 모두 같이 볼 수 있어요
+              </p>
             )}
           </div>
         ) : null}
 
         {open === "cat" && cat ? (
-          <div className={`bubble ${styles.panel}`} key={`${cat.round}-${cat.status}`}>
+          <div
+            className={`bubble ${styles.panel}`}
+            key={`${cat.round}-${cat.status}`}
+          >
             {cat.status === "playing"
               ? `🐱 고양이 찾기 중! ${cat.hint ? `힌트: ${cat.hint}` : "어딘가에 숨었어요"}`
               : cat.winner === nickname
@@ -226,8 +310,38 @@ export default function LiveBar({ view, cat, top = 64, nickname, vote, ask, onPi
         ) : null}
       </div>
 
-      {asking && view.qOpen ? <AskSheet nickname={nickname} ask={ask} onClose={() => setAsking(false)} /> : null}
+      {asking && view.qOpen ? (
+        <AskSheet
+          nickname={nickname}
+          ask={ask}
+          onClose={() => setAsking(false)}
+        />
+      ) : null}
     </>
+  );
+}
+
+/** 맞힌 사람 별명들 (내 별명은 굵게) */
+function Winners({
+  names,
+  total,
+  me,
+}: {
+  names: string[];
+  total: number;
+  me: string | null;
+}) {
+  return (
+    <p className={styles.winners}>
+      🏆{" "}
+      {names.map((n, i) => (
+        <span key={`${n}-${i}`} className={n === me ? styles.meWin : undefined}>
+          {n}
+          {i < names.length - 1 ? ", " : ""}
+        </span>
+      ))}
+      {total > names.length ? ` 외 ${total - names.length}명` : ""}
+    </p>
   );
 }
 
@@ -260,13 +374,24 @@ function AskSheet({
 
   return (
     <div className={styles.backdrop} onClick={onClose}>
-      <div className={`bubble ${styles.sheet}`} role="dialog" aria-label="질문하기" onClick={(e) => e.stopPropagation()}>
+      <div
+        className={`bubble ${styles.sheet}`}
+        role="dialog"
+        aria-label="질문하기"
+        onClick={(e) => e.stopPropagation()}
+      >
         <h2 className={styles.sheetTitle}>🙋 강사님께 질문하기</h2>
         {sent ? (
           <>
-            <p className={styles.sheetText}>질문을 보냈어요! 담당자가 골라서 앞 화면에 띄워요.</p>
+            <p className={styles.sheetText}>
+              질문을 보냈어요! 담당자가 골라서 앞 화면에 띄워요.
+            </p>
             <div className={styles.sheetButtons}>
-              <button type="button" className="btn btnLight" onClick={() => setSent(false)}>
+              <button
+                type="button"
+                className="btn btnLight"
+                onClick={() => setSent(false)}
+              >
                 하나 더
               </button>
               <button type="button" className="btn" onClick={onClose}>
@@ -288,13 +413,20 @@ function AskSheet({
             <p className={styles.counter}>
               {[...text].length}/{QUESTION_MAX}
             </p>
-            <p className={styles.sheetText}>내 별명({nickname})이 함께 보여요</p>
+            <p className={styles.sheetText}>
+              내 별명({nickname})이 함께 보여요
+            </p>
             {msg ? <p className={styles.error}>{msg}</p> : null}
             <div className={styles.sheetButtons}>
               <button type="button" className="btn btnLight" onClick={onClose}>
                 닫기
               </button>
-              <button type="button" className="btn" disabled={busy || !text.trim()} onClick={send}>
+              <button
+                type="button"
+                className="btn"
+                disabled={busy || !text.trim()}
+                onClick={send}
+              >
                 {busy ? "보내는 중…" : "보내기"}
               </button>
             </div>

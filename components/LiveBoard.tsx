@@ -51,11 +51,19 @@ export default function LiveBoard({ view }: { view: LiveView }) {
             })}
           </div>
           {ox.answer !== null ? (
-            <p className={styles.answer}>
-              정답은 <b>{ox.answer ? "O" : "X"}</b>! 🎉 {ox.answer ? ox.o : ox.x}명이 맞혔어요
-            </p>
+            <>
+              <p className={styles.answer}>
+                정답은 <b>{ox.answer ? "O" : "X"}</b>! 🎉 {ox.answer ? ox.o : ox.x}명이 맞혔어요
+              </p>
+              {ox.winners?.length ? (
+                <p className={styles.winners}>
+                  🏆 {ox.winners.join(", ")}
+                  {(ox.answer ? ox.o : ox.x) > ox.winners.length ? ` 외 ${(ox.answer ? ox.o : ox.x) - ox.winners.length}명` : ""}
+                </p>
+              ) : null}
+            </>
           ) : (
-            <p className={styles.hint}>휴대폰 화면 위 [O] [X]를 눌러 주세요</p>
+            <p className={styles.hint}>마을 공터 오른쪽은 O, 왼쪽은 X! 걸어가 서거나 휴대폰 위 [O] [X]를 눌러 주세요</p>
           )}
         </section>
       ) : null}
