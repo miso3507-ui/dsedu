@@ -207,7 +207,9 @@ export async function boardShow(id: number) {
 export async function boardHide(id?: number) {
   const q = getServerSupabase().from("live_questions").update({ on_board_at: null });
   await (id ? q.eq("id", id) : q.not("on_board_at", "is", null));
-  await writeLive({ q_shown: null });
+  // 예전 한 칸(q_shown)은 모두 내릴 때나 바로 그 질문일 때만 비운다
+  const { data } = await getServerSupabase().from("live_state").select("q_shown").eq("id", 1).maybeSingle();
+  if (data?.q_shown && (!id || data.q_shown === id)) await writeLive({ q_shown: null });
 }
 
 /** 상태를 바꾼다 (줄이 없으면 만든다) */
