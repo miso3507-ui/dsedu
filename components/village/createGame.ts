@@ -30,7 +30,8 @@ export type VillageOptions = {
   avatar: Avatar;
   fontFamily: string;
   start: Point;
-  onEnter: (id: BuildingId) => void;
+  /** 건물에 들어갈 때. floor: 현수막을 눌러 왔으면 그 교육 층 */
+  onEnter: (id: BuildingId, floor?: number | null) => void;
   /** 내 위치·자세가 바뀔 때 (동료에게 알리기) */
   onState?: (s: { x: number; y: number; pose: "stand" | "sit" | "swim" }) => void;
   /** 내 머리 위 말풍선을 같은 마을 사람들에게도 보낼 때 (공놀이 골인 등) */
@@ -38,6 +39,9 @@ export type VillageOptions = {
   /** 전광판: 내 캐릭터 없이 마을 전체를 한 화면에 보여 주고, 눌러도 아무 일도 없다 */
   viewer?: boolean;
 };
+
+/** 오늘 교육: 그 건물 지붕 위에 현수막 */
+export type VillageEvent = { building: BuildingId; title: string; floor: number | null };
 
 /** 마을에 보이는 다른 사람 */
 export type VillagePeer = { id: string; nickname: string; avatar: Avatar; x: number; y: number; pose: string };
@@ -54,6 +58,8 @@ export type VillageController = {
   setPeers: (peers: VillagePeer[]) => void;
   /** 다른 사람 머리 위에 말풍선 */
   sayPeer: (id: string, text: string) => void;
+  /** 오늘 교육 현수막 (빈 배열이면 걷는다) */
+  setEvents: (events: VillageEvent[]) => void;
   /** 전광판 돋보기: 1.25배씩 크게(>1)·작게(<1) */
   zoomBy: (factor: number) => void;
   /** 전광판: 마을 전체가 다시 꼭 맞게 */
@@ -924,6 +930,98 @@ class VillageScene extends Phaser.Scene {
     }
   }
 
+  private todayList: VillageEvent[] = [];
+  private eventObjs: Phaser.GameObjects.GameObject[] = [];
+  private bannerHits: { id: BuildingId; floor: number | null; x0: number; x1: number; y0: number; y1: number }[] = [];
+  private pendingFloor: number | null = null;
+
+  setEvents(list: VillageEvent[]) {
+    const key = (l: VillageEvent[]) => JSON.stringify(l);
+    if (key(list) === key(this.todayList)) return;
+    this.todayList = list;
+    this.drawEvents();
+  }
+
+  /** 오늘 교육이 있는 건물: 지붕 위 현수막이 살랑이고, 문 앞에 꽃가루가 날린다 */
+  private drawEvents() {
+    for (const o of this.eventObjs) o.destroy();
+    this.eventObjs = [];
+    this.bannerHits = [];
+    if (!this.todayList.length) return;
+    if (!this.textures.exists("confetti")) {
+      const t = this.make.graphics({ x: 0, y: 0 }, false);
+      t.fillStyle(0xffffff, 1);
+      t.fillRect(0, 0, 7, 4);
+      t.generateTexture("confetti", 7, 4);
+      t.destroy();
+    }
+    const byBuilding = new Map<BuildingId, VillageEvent[]>();
+    for (const e of this.todayList) byBuilding.set(e.building, [...(byBuilding.get(e.building) ?? []), e]);
+    for (const [id, list] of byBuilding) {
+      const b = spotOf(id);
+      const cx = (b.x + b.w / 2) * TILE;
+      const cy = (b.y + b.h / 2) * TILE;
+      const h = (this.landscape ? b.w : b.h) * TILE;
+      const first = list[0];
+      const name = first.title.length > 12 ? `${first.title.slice(0, 11)}…` : first.title;
+      const text = list.length > 1 ? `오늘 ${name} 외 ${list.length - 1}개` : `오늘 ${name}`;
+      const label = this.add.text(0, 0, text, { ...this.textStyle(15), color: "#ffffff" }).setOrigin(0.5).setResolution(2);
+      const bw = label.width + 30;
+      const bh = label.height + 10;
+      const by = -h / 2 - 2;
+      label.setY(by);
+      const g = this.add.graphics();
+      // 양쪽 깃대와 끈
+      g.lineStyle(3, 0x8a6244, 1);
+      g.lineBetween(-bw / 2 - 6, by - bh / 2 - 8, -bw / 2 - 6, by + bh / 2 + 6);
+      g.lineBetween(bw / 2 + 6, by - bh / 2 - 8, bw / 2 + 6, by + bh / 2 + 6);
+      g.fillStyle(0xffd23f, 1);
+      g.fillCircle(-bw / 2 - 6, by - bh / 2 - 9, 3);
+      g.fillCircle(bw / 2 + 6, by - bh / 2 - 9, 3);
+      // 천
+      g.fillStyle(0xe85d75, 1);
+      g.fillRoundedRect(-bw / 2, by - bh / 2, bw, bh, 8);
+      g.lineStyle(2, 0xffffff, 0.8);
+      g.strokeRoundedRect(-bw / 2 + 3, by - bh / 2 + 3, bw - 6, bh - 6, 6);
+      // 아래 작은 삼각 깃발
+      const flags = [0xffd23f, 0x3ba776, 0x5b8fd6, 0xffffff];
+      for (let i = 0; i < 6; i++) {
+        const fx = -bw / 2 + 10 + (i * (bw - 20)) / 5;
+        g.fillStyle(flags[i % flags.length], 1);
+        g.fillTriangle(fx - 5, by + bh / 2, fx + 5, by + bh / 2, fx, by + bh / 2 + 8);
+      }
+      const c = this.add.container(cx, cy, [g, label]).setDepth((b.y + b.h) * TILE + 2);
+      c.setRotation(this.upright());
+      this.tweens.add({ targets: c, y: cy - 3, duration: 900, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
+      this.eventObjs.push(c);
+      this.bannerHits.push({
+        id,
+        floor: first.floor,
+        x0: cx - bw / 2 - 10,
+        x1: cx + bw / 2 + 10,
+        y0: cy + by - bh / 2 - 12,
+        y1: cy + by + bh / 2 + 12,
+      });
+
+      const door = center(b.door);
+      const confetti = this.add
+        .particles(door.x, door.y - 46, "confetti", {
+          x: { min: -44, max: 44 },
+          lifespan: 2000,
+          speedY: { min: 15, max: 55 },
+          speedX: { min: -25, max: 25 },
+          gravityY: 30,
+          rotate: { min: 0, max: 360 },
+          alpha: { start: 1, end: 0 },
+          tint: [0xe85d75, 0xffd23f, 0x3ba776, 0x5b8fd6, 0xffffff],
+          frequency: 140,
+          quantity: 2,
+        })
+        .setDepth((b.y + b.h) * TILE + 3);
+      this.eventObjs.push(confetti);
+    }
+  }
+
   /** 가로 보기 */
   private landscape = false;
   /** 카메라를 돌린 각도 */
@@ -943,6 +1041,7 @@ class VillageScene extends Phaser.Scene {
     if (on) cam.removeBounds();
     else cam.setBounds(0, 0, COLS * TILE, ROWS * TILE);
     this.drawBuildings();
+    this.drawEvents();
     for (const p of this.peers.values()) p.c.setRotation(this.upright());
     // 세로로 돌아오면 다시 사람들을 따라간다
     if (on) this.fitWholeMap();
@@ -960,6 +1059,13 @@ class VillageScene extends Phaser.Scene {
     const tile = { x: Math.floor(wx / TILE), y: Math.floor(wy / TILE) };
     this.pendingBall = null;
     this.pendingKick = null;
+    // 오늘 교육 현수막: 그 건물로 걸어가 교육 층으로 들어간다
+    const banner = this.bannerHits.find((h) => wx >= h.x0 && wx <= h.x1 && wy >= h.y0 && wy <= h.y1);
+    if (banner) {
+      this.walkToBuilding(banner.id);
+      this.pendingFloor = banner.floor;
+      return;
+    }
     // 공터: 축구공을 누르면 가서 차고, 농구공을 누르면 주우러 가고, 골대를 누르면 던진다
     if (!this.ballBusy && near(this.soccer, wx, wy)) {
       this.standUp();
@@ -1008,6 +1114,7 @@ class VillageScene extends Phaser.Scene {
   }
 
   walkToBuilding(id: BuildingId) {
+    this.pendingFloor = null;
     this.standUp();
     this.pendingSit = null;
     this.pendingBall = null;
@@ -1108,7 +1215,9 @@ class VillageScene extends Phaser.Scene {
     this.pendingKick = null;
     if (ball === "soccer") this.kickSoccer(kick ?? undefined);
     else if (ball === "basket") this.pickBasket();
-    if (id) this.opts.onEnter(id);
+    const floor = this.pendingFloor;
+    this.pendingFloor = null;
+    if (id) this.opts.onEnter(id, floor);
   }
 
   greet(text: string) {
@@ -1262,6 +1371,7 @@ export function createVillageGame(parent: HTMLElement, opts: VillageOptions): Vi
     swim: () => whenReady(() => scene.swim()),
     setPeers: (peers) => whenReady(() => scene.setPeers(peers)),
     sayPeer: (id, text) => whenReady(() => scene.sayPeer(id, text)),
+    setEvents: (events) => whenReady(() => scene.setEvents(events)),
     zoomBy: (f) => whenReady(() => scene.zoomBy(f)),
     resetView: () => whenReady(() => scene.fitWholeMap()),
     followCrowd: () => whenReady(() => scene.followCrowd()),

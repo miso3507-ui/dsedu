@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import type { PublicCourse } from "@/lib/courses";
 import { BUILDING_NAMES } from "@/lib/buildings";
-import { formatCourseWhen, formatDday, formatShortDate, fromKstDateKey } from "@/lib/date";
+import { compactTime, formatCourseWhen, formatDday, formatMonthDay, formatShortDate, fromKstDateKey, kstDateKey } from "@/lib/date";
 import { getJoinedCode, STORAGE_EVENT } from "@/lib/storage";
 import styles from "./CourseCard.module.css";
 
@@ -47,6 +47,14 @@ export default function CourseCard({ course, expanded, onToggle, action, footer 
         <div className={styles.summary}>{summary}</div>
       )}
 
+      {course.notice ? (
+        <p className={styles.notice} role="status">
+          <span aria-hidden="true">📢 </span>
+          {course.notice.message}
+          <span className={styles.noticeAt}> · {noticeWhen(course.notice.at)}</span>
+        </p>
+      ) : null}
+
       {footer ? <div className={styles.footer}>{footer}</div> : null}
 
       {expanded ? (
@@ -89,11 +97,21 @@ export default function CourseCard({ course, expanded, onToggle, action, footer 
             </Row>
           ) : null}
           {course.meal ? <Row label="식사">{course.meal}</Row> : null}
+          <a className={`btn btnLight btnSmall ${styles.calendar}`} href={`/api/ics/${course.id}`} download={`${course.title}.ics`}>
+            📅 내 캘린더에 추가
+          </a>
           {action}
         </div>
       ) : null}
     </article>
   );
+}
+
+/** 공지 보낸 때: 오늘이면 시각만, 아니면 날짜와 시각 */
+function noticeWhen(at: string): string {
+  const d = new Date(at);
+  const time = compactTime(d);
+  return kstDateKey(d) === kstDateKey(new Date()) ? `오늘 ${time}` : `${formatMonthDay(d)} ${time}`;
 }
 
 function Row({ label, children }: { label: string; children: ReactNode }) {

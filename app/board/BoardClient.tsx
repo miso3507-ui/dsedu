@@ -6,6 +6,7 @@ import Character from "@/components/Character";
 import { HeldIcon } from "@/components/CafeLibrary";
 import RoomScene from "@/components/RoomScene";
 import { useCourses } from "@/components/useCourses";
+import { todayEvents } from "@/lib/village-events";
 import { BUILDING_NAMES, FLOORS } from "@/lib/buildings";
 import { formatCourseWhen, kstDateKey } from "@/lib/date";
 import { useWatch, type HeardSay } from "@/lib/presence";
@@ -117,6 +118,11 @@ export default function BoardClient() {
   useEffect(() => {
     gameRef.current?.setPeers(village);
   }, [village, mapStatus]);
+
+  // 오늘 교육이 있는 건물에 현수막
+  useEffect(() => {
+    if (mapStatus === "ready") gameRef.current?.setEvents(todayEvents(courses.courses));
+  }, [courses.courses, mapStatus]);
 
   const total = SPACES.reduce((n, s) => n + (peersBySpace[s]?.length ?? 0), 0);
   const todayKey = now ? kstDateKey(now) : null;

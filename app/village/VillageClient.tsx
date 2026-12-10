@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import ChatBar from "@/components/ChatBar";
+import { useCourses } from "@/components/useCourses";
+import { todayEvents } from "@/lib/village-events";
 import { useMe } from "@/components/useNickname";
 import { isBuildingId, type BuildingId } from "@/lib/buildings";
 import { getLastPlace, hasSeenIntro, markIntroSeen } from "@/lib/storage";
@@ -36,6 +38,12 @@ export default function VillageClient() {
     gameRef.current?.setPeers(peers);
   }, [peers, status]);
 
+  // 오늘 교육이 있는 건물에 현수막
+  const { courses } = useCourses();
+  useEffect(() => {
+    if (status === "ready") gameRef.current?.setEvents(todayEvents(courses));
+  }, [courses, status]);
+
   useEffect(() => {
     if (!me || !hostRef.current) return;
     const host = hostRef.current;
@@ -63,8 +71,14 @@ export default function VillageClient() {
           onState: (s) => updateRef.current({ x: s.x, y: s.y, pose: s.pose, held: null }),
           onShout: (text) => sayRef.current(text),
           // [교육 장소로 이동하기]로 왔으면 그 교육 층으로 바로 들어간다.
-          onEnter: (id) =>
-            router.push(id === go && floor && /^\d{1,2}$/.test(floor) ? `/place/${id}?floor=${floor}` : `/place/${id}`),
+          onEnter: (id, toFloor) =>
+            router.push(
+              toFloor
+                ? `/place/${id}?floor=${toFloor}`
+                : id === go && floor && /^\d{1,2}$/.test(floor)
+                  ? `/place/${id}?floor=${floor}`
+                  : `/place/${id}`,
+            ),
         });
         setStatus("ready");
         if (from || go) window.history.replaceState(null, "", "/village");

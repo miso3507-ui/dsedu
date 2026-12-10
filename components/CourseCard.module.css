@@ -119,3 +119,23 @@
   font-family: var(--font-title), sans-serif;
   letter-spacing: 2px;
 }
+
+.notice {
+  margin: 0 16px 10px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: #fff1c9;
+  color: #6b4a12;
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+.noticeAt {
+  font-size: 14px;
+  opacity: 0.75;
+}
+
+.calendar {
+  align-self: flex-start;
+  margin-top: 4px;
+}

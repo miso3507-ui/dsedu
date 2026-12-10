@@ -12,6 +12,8 @@ export type PublicCourse = {
   pretask_url: string | null;
   pretask_due: string | null;
   meal: string | null;
+  /** 가장 최근 담당자 공지 (/api/courses가 붙여 준다) */
+  notice?: { message: string; at: string } | null;
 };
 
 export const PUBLIC_COURSE_COLUMNS =

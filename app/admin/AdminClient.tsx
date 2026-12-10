@@ -5,6 +5,7 @@ import { BUILDING_NAMES, FLOORS } from "@/lib/buildings";
 import type { CourseInput } from "@/lib/course-input";
 import { formatCourseWhen, kstDateKey, TZ } from "@/lib/date";
 import { BOARD_ROOMS, NOTE_MAX, type RoomNotes } from "@/lib/room-notes";
+import { NOTICE_MAX } from "@/lib/course-notices";
 import { isIos, isStandalone, pushSupported, requestPushSubscription } from "@/lib/push-client";
 import styles from "./admin.module.css";
 
@@ -158,6 +159,9 @@ export default function AdminClient() {
               >
                 고치기
               </button>
+              {new Date(c.ends_at) < new Date() ? null : (
+                <NoticeBox courseId={c.id} title={c.title} onLoggedOut={() => setView({ name: "login" })} />
+              )}
             </article>
           ))}
           <TestPush onLoggedOut={() => setView({ name: "login" })} />
@@ -181,6 +185,87 @@ export default function AdminClient() {
         />
       ) : null}
     </main>
+  );
+}
+
+/** 담당자 공지: 이 교육에 알림을 켠 기기 모두에게 한 줄을 바로 보낸다 */
+function NoticeBox({ courseId, title, onLoggedOut }: { courseId: string; title: string; onLoggedOut: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [info, setInfo] = useState<{ today: number; devices: number } | null>(null);
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const url = `/api/admin/courses/${courseId}/notice`;
+
+  async function openBox() {
+    setOpen(true);
+    setMsg(null);
+    try {
+      const res = await fetch(url, { cache: "no-store" });
+      if (res.status === 401) return onLoggedOut();
+      if (!res.ok) throw new Error(String(res.status));
+      setInfo((await res.json()) as { today: number; devices: number });
+    } catch {
+      setMsg("공지 기록을 불러오지 못했어요. DB에 0005 표를 넣었는지 확인해 주세요");
+    }
+  }
+
+  async function send() {
+    const message = text.replace(/\s+/g, " ").trim();
+    if (!message) return setMsg("보낼 내용을 써 주세요");
+    const who = info ? `알림을 켠 ${info.devices}대` : "참여자";
+    if (!window.confirm(`"${title}" ${who}에 지금 보낼까요?\n\n📢 ${message}`)) return;
+    setBusy(true);
+    setMsg(null);
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message }),
+      });
+      if (res.status === 401) return onLoggedOut();
+      const json = (await res.json().catch(() => ({}))) as { sent?: number; today?: number; error?: string };
+      if (!res.ok) throw new Error(json.error ?? String(res.status));
+      setText("");
+      setInfo((i) => (i ? { ...i, today: json.today ?? i.today + 1 } : i));
+      setMsg(`${json.sent ?? 0}대에 보냈어요. 직원 교육 카드에도 📢로 보여요`);
+    } catch (err) {
+      setMsg(err instanceof Error && err.message.length > 3 ? err.message : "보내지 못했어요. 잠시 뒤 다시 눌러 주세요");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!open) {
+    return (
+      <button type="button" className="btn btnSmall" onClick={openBox}>
+        📢 공지 보내기
+      </button>
+    );
+  }
+  return (
+    <div className={styles.noteRow}>
+      <span className={styles.noteLabel}>
+        📢 급한 공지 (알림 켠 {info ? `${info.devices}대` : "…"} · 오늘 보낸 공지 {info ? `${info.today}개` : "…"})
+      </span>
+      <div className={styles.noteInput}>
+        <input
+          className={styles.input}
+          value={text}
+          maxLength={NOTICE_MAX}
+          placeholder="장소가 3층 회의실로 바뀌었어요"
+          onChange={(e) => setText(e.target.value)}
+        />
+        <button type="button" className="btn btnSmall" onClick={send} disabled={busy}>
+          {busy ? "보내는 중…" : "보내기"}
+        </button>
+      </div>
+      {info && info.today >= 2 ? <p className={styles.meta}>오늘 벌써 {info.today}번 보냈어요. 꼭 필요한 것만 보내 주세요</p> : null}
+      {msg ? <p className={styles.meta}>{msg}</p> : null}
+      <button type="button" className="btn btnLight btnSmall" onClick={() => setOpen(false)}>
+        닫기
+      </button>
+    </div>
   );
 }
 
