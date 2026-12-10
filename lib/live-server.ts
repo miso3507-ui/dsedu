@@ -47,7 +47,7 @@ export async function readGameRow(): Promise<GameRow | null> {
 }
 
 /** 게임 점수: 정답 공개한 문제마다 마지막으로 고른 답이 맞으면 1점 */
-async function readGame(g: GameRow, openRound: string | null): Promise<OxGame | null> {
+export async function readGame(g: GameRow, openRound: string | null): Promise<OxGame | null> {
   if (!g.ox_game || !g.ox_game_status) return null;
   const sb = getServerSupabase();
   const { data: rounds, error } = await sb.from("ox_rounds").select("round, answer").eq("game", g.ox_game);
@@ -157,13 +157,21 @@ export async function readLive(): Promise<LiveView> {
 /** 전광판에 띄운 질문들 (먼저 띄운 순). 0009 전이면 예전처럼 한 개 (q_shown) */
 async function readBoard(legacy: number | null): Promise<LiveView["board"]> {
   const sb = getServerSupabase();
-  const multi = await sb
-    .from("live_questions")
-    .select("id, text, nickname, answer")
-    .eq("hidden", false)
-    .not("on_board_at", "is", null)
-    .order("on_board_at", { ascending: true })
-    .limit(BOARD_MAX);
+  const list = () =>
+    sb
+      .from("live_questions")
+      .select("id, text, nickname, answer")
+      .eq("hidden", false)
+      .not("on_board_at", "is", null)
+      .order("on_board_at", { ascending: true })
+      .limit(BOARD_MAX);
+  let multi = await list();
+  if (!multi.error && legacy) {
+    // 0009 전에 한 개만 띄우던 질문을 새 목록으로 옮긴다 (한 번만)
+    await sb.from("live_questions").update({ on_board_at: new Date().toISOString() }).eq("id", legacy).is("on_board_at", null);
+    await writeLive({ q_shown: null });
+    multi = await list();
+  }
   if (!multi.error) return (multi.data ?? []) as LiveView["board"];
   if (!legacy) return [];
   const one = await sb.from("live_questions").select("id, text, nickname, hidden").eq("id", legacy).maybeSingle();
