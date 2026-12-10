@@ -1,0 +1,22 @@
+.note {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: #eef6fb;
+}
+
+.text {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.5;
+  word-break: keep-all;
+}
+
+.link {
+  width: 100%;
+  text-decoration: none;
+  text-align: center;
+}

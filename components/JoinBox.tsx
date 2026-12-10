@@ -8,6 +8,7 @@ import { NOTICE_LABELS, nextNotice } from "@/lib/notify-schedule";
 import { isIos, isStandalone, pushSupported, requestPushSubscription } from "@/lib/push-client";
 import { addJoinedCourse, setJoinedCode, setNotifyState } from "@/lib/storage";
 import IosGuide from "./IosGuide";
+import ParkingNote from "./ParkingNote";
 import styles from "./JoinBox.module.css";
 
 type Step =
@@ -202,6 +203,7 @@ export default function JoinBox({ course, joined, onJoined }: Props) {
           <p className={step.tone === "ok" ? styles.ok : styles.warn} role="status">
             {step.message}
           </p>
+          <ParkingNote course={course} />
           <button
             type="button"
             className={`btn ${styles.full}`}

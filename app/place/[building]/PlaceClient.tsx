@@ -5,6 +5,7 @@ import Link from "next/link";
 import Character from "@/components/Character";
 import CafeLibrary, { HeldIcon, type Held } from "@/components/CafeLibrary";
 import CourseCard from "@/components/CourseCard";
+import ParkingNote from "@/components/ParkingNote";
 import JoinBox from "@/components/JoinBox";
 import MusicBox from "@/components/MusicBox";
 import { stopMusic } from "@/lib/music";
@@ -271,6 +272,7 @@ function MyCourseStatus({ course }: { course: PublicCourse }) {
           사전 과제 완료
         </label>
       ) : null}
+      <ParkingNote course={course} />
     </>
   );
 }

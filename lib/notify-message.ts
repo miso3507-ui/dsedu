@@ -2,6 +2,7 @@ import { BUILDING_NAMES } from "@/lib/buildings";
 import type { PublicCourse } from "@/lib/courses";
 import { compactTime, formatCourseWhen } from "@/lib/date";
 import type { NoticeKind } from "@/lib/notify-schedule";
+import { needsParking } from "@/lib/parking";
 
 export type PushMessage = { title: string; body: string; url: string };
 
@@ -20,7 +21,10 @@ export function messageFor(course: PublicCourse, kind: NoticeKind): PushMessage 
   if (kind === "day_before") {
     return {
       title: "내일 교육이 있어요",
-      body: `${course.title} · 내일 ${compactTime(new Date(course.starts_at))} · ${place}`,
+      // 연수원 교육은 주차 신청 마감이 오늘이라 한 줄 붙인다 (알림 개수는 그대로)
+      body:
+        `${course.title} · 내일 ${compactTime(new Date(course.starts_at))} · ${place}` +
+        (needsParking(course) ? "\n🚗 차를 가져오시면 오늘까지 주차를 신청해 주세요" : ""),
       url,
     };
   }
