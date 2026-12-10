@@ -35,7 +35,8 @@
 
 .buttons {
   display: flex;
-  gap: 12px;
+  align-items: center;
+  gap: 6px;
 }
 
 .buttons > * {
@@ -87,4 +88,31 @@
   font-size: 16px;
   text-align: center;
   z-index: 1;
+}
+
+/* 아래 줄: 작은 인사하기 · 리액션 4개 · 작은 My홈 */
+.smallBtn {
+  flex: 1;
+  min-width: 0;
+  padding-left: 6px;
+  padding-right: 6px;
+  white-space: nowrap;
+}
+
+.reaction {
+  flex: none;
+  width: 40px;
+  height: 44px;
+  padding: 0;
+  border: 3px solid #efe3c8;
+  border-radius: 999px;
+  background: #fff;
+  font-size: 21px;
+  line-height: 1;
+  cursor: pointer;
+  transition: transform 0.1s;
+}
+
+.reaction:active {
+  transform: scale(0.88);
 }

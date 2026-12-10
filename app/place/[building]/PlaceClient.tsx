@@ -432,9 +432,8 @@ function HallPlace({
             {peers.length > 0 ? `이 층에 지금 ${peers.length + 1}명이 있어요` : "이 층에는 지금 나 혼자예요"}
           </p>
           <ChatBar onSend={talk} />
-          {current.kind === "meeting" || current.kind === "classroom" || current.kind === "hall" ? (
-            // 회의실·교육장·강당: 작은 인사하기 옆에 리액션 버튼
-            <div className={styles.reactions} role="group" aria-label="리액션 보내기">
+          {/* 작은 인사하기 옆에 리액션 버튼 (모든 층) */}
+          <div className={styles.reactions} role="group" aria-label="리액션 보내기">
               <button type="button" className={`btn btnLight btnSmall ${styles.greetSmall}`} onClick={() => talk("안녕하세요!")}>
                 인사하기
               </button>
@@ -451,12 +450,7 @@ function HallPlace({
                   {e}
                 </button>
               ))}
-            </div>
-          ) : (
-            <button type="button" className="btn btnLight" onClick={() => talk("안녕하세요!")}>
-              인사하기
-            </button>
-          )}
+          </div>
         </div>
       </section>
 

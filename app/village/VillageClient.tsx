@@ -10,7 +10,7 @@ import { useCatGame } from "@/lib/useCatGame";
 import { useMe } from "@/components/useNickname";
 import { isBuildingId, type BuildingId } from "@/lib/buildings";
 import { getLastPlace, hasSeenIntro, markIntroSeen } from "@/lib/storage";
-import { useSpace } from "@/lib/presence";
+import { REACTIONS, useSpace } from "@/lib/presence";
 import { spotOf } from "@/lib/village-map";
 import type { VillageController } from "@/components/village/createGame";
 import styles from "./village.module.css";
@@ -28,7 +28,9 @@ export default function VillageClient() {
   const [going, setGoing] = useState<BuildingId | null>(null);
   // 같은 마을 사람들 (Realtime). 받은 말풍선은 지도 위 그 사람 머리 위에 띄운다
   const onPeerSay = useCallback((id: string, text: string) => gameRef.current?.sayPeer(id, text), []);
-  const { peers, update, say } = useSpace("village", me, onPeerSay);
+  // 리액션: 보낸 사람 머리 위로 이모지가 떠오른다
+  const onPeerReact = useCallback((emoji: string, id: string) => gameRef.current?.react(emoji, id), []);
+  const { peers, update, say, react } = useSpace("village", me, onPeerSay, onPeerReact);
   const updateRef = useRef(update);
   const sayRef = useRef(say);
   useEffect(() => {
@@ -173,10 +175,27 @@ export default function VillageClient() {
       <footer className={styles.bottombar}>
         <ChatBar onSend={talk} />
         <div className={styles.buttons}>
-          <button type="button" className="btn btnLight" onClick={() => talk("안녕하세요!")}>
+          <button type="button" className={`btn btnLight btnSmall ${styles.smallBtn}`} onClick={() => talk("안녕하세요!")}>
             인사하기
           </button>
-          <button type="button" className="btn" onClick={() => gameRef.current?.walkToBuilding("home")}>
+          {REACTIONS.map((e) => (
+            <button
+              key={e}
+              type="button"
+              className={styles.reaction}
+              aria-label={`${e} 보내기`}
+              onClick={() => {
+                if (react(e)) gameRef.current?.react(e);
+              }}
+            >
+              {e}
+            </button>
+          ))}
+          <button
+            type="button"
+            className={`btn btnSmall ${styles.smallBtn}`}
+            onClick={() => gameRef.current?.walkToBuilding("home")}
+          >
             My홈
           </button>
         </div>

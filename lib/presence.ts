@@ -296,7 +296,7 @@ export function useSpace(
   space: string | null,
   me: { nickname: string; avatar: Avatar } | null,
   onSay?: (id: string, text: string) => void,
-  onReact?: (emoji: Reaction) => void,
+  onReact?: (emoji: Reaction, id: string) => void,
 ) {
   const [peers, setPeers] = useState<Peer[]>([]);
   const [bubbles, setBubbles] = useState<Record<string, string>>({});
@@ -330,7 +330,8 @@ export function useSpace(
       bye: (payload) => roster.bye(payload),
       status: setOnline,
       react: (payload) => {
-        if (isReaction(payload?.emoji)) onReactRef.current?.(payload.emoji);
+        const id = typeof payload?.id === "string" ? payload.id : "";
+        if (id && isReaction(payload?.emoji)) onReactRef.current?.(payload.emoji, id);
       },
       say: (payload) => {
         const id = typeof payload?.id === "string" ? payload.id : "";
@@ -424,7 +425,7 @@ export type HeardSay = { key: number; space: string; id: string; nickname: strin
 export function useWatch(
   spaces: string[],
   onSay?: (s: HeardSay) => void,
-  onReact?: (space: string, emoji: Reaction) => void,
+  onReact?: (space: string, emoji: Reaction, id: string) => void,
 ) {
   const [peersBySpace, setPeersBySpace] = useState<Record<string, Peer[]>>({});
   const [online, setOnline] = useState(false);
@@ -453,7 +454,8 @@ export function useWatch(
           if (on) setOnline(true);
         },
         react: (payload) => {
-          if (isReaction(payload?.emoji)) onReactRef.current?.(space, payload.emoji);
+          const id = typeof payload?.id === "string" ? payload.id : "";
+          if (id && isReaction(payload?.emoji)) onReactRef.current?.(space, payload.emoji, id);
         },
         say: (payload) => {
           const id = typeof payload?.id === "string" ? payload.id : "";

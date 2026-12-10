@@ -74,7 +74,11 @@ export default function BoardClient() {
   }, []);
   // 방마다 떠오르는 리액션 이모지
   const [floatersBySpace, setFloatersBySpace] = useState<Record<string, { id: number; emoji: string; x: number }[]>>({});
-  const onReact = useCallback((space: string, emoji: Reaction) => {
+  const onReact = useCallback((space: string, emoji: Reaction, id: string) => {
+    if (space === "village") {
+      gameRef.current?.react(emoji, id);
+      return;
+    }
     const f = { id: Date.now() + Math.random(), emoji, x: 12 + Math.random() * 76 };
     setFloatersBySpace((cur) => ({ ...cur, [space]: [...(cur[space] ?? []).slice(-19), f] }));
     setTimeout(

@@ -62,6 +62,8 @@ export type VillageController = {
   setPeers: (peers: VillagePeer[]) => void;
   /** 다른 사람 머리 위에 말풍선 */
   sayPeer: (id: string, text: string) => void;
+  /** 리액션 이모지를 머리 위로 띄운다 (id 없으면 나) */
+  react: (emoji: string, id?: string) => void;
   /** 숨은 고양이 (픽셀 자리). null이면 치운다 */
   setCat: (cat: { x: number; y: number } | null) => void;
   /** 오늘 교육 현수막 (빈 배열이면 걷는다) */
@@ -1524,6 +1526,26 @@ class VillageScene extends Phaser.Scene {
     });
   }
 
+  /** 머리 위로 이모지가 둥실 떠올랐다 사라진다 */
+  react(emoji: string, id?: string) {
+    const c = id ? this.peers.get(id)?.c : this.opts.viewer ? undefined : this.player;
+    if (!c) return;
+    const t = this.add
+      .text(c.x + Phaser.Math.Between(-10, 10), c.y - 52, emoji, { fontSize: "26px" })
+      .setOrigin(0.5)
+      .setDepth(100002)
+      .setRotation(this.upright());
+    this.tweens.add({
+      targets: t,
+      y: t.y - 56,
+      alpha: { from: 1, to: 0 },
+      scale: { from: 0.7, to: 1.15 },
+      duration: 1600,
+      ease: "Quad.easeOut",
+      onComplete: () => t.destroy(),
+    });
+  }
+
   sayPeer(id: string, text: string) {
     const peer = this.peers.get(id);
     if (peer) this.showBubble(peer.c, text);
@@ -1562,6 +1584,7 @@ export function createVillageGame(parent: HTMLElement, opts: VillageOptions): Vi
     sayPeer: (id, text) => whenReady(() => scene.sayPeer(id, text)),
     setEvents: (events) => whenReady(() => scene.setEvents(events)),
     setCat: (cat) => whenReady(() => scene.setCat(cat)),
+    react: (emoji, id) => whenReady(() => scene.react(emoji, id)),
     zoomBy: (f) => whenReady(() => scene.zoomBy(f)),
     resetView: () => whenReady(() => scene.fitWholeMap()),
     followCrowd: () => whenReady(() => scene.followCrowd()),
