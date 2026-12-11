@@ -268,29 +268,64 @@
   letter-spacing: 2px;
 }
 
-/* 라이브러리 책장 옆 나무 팻말 */
+/* 카페·라이브러리: 벽은 낮게, 바닥은 넓게 */
+.cafeBox {
+  --extra: clamp(30px, 8dvh, 80px);
+}
+.cafe .wall {
+  bottom: 62%;
+}
+.cafe .floor {
+  top: 38%;
+}
+/* 바닥이 넓어진 만큼(17%) 가구를 그대로 아래쪽에 둔다 (앉는 자리와 맞게) */
+.cafe .floor > * {
+  margin-top: 34px;
+}
+
+/* 바닥에서부터 서 있는 큰 책장 */
+.libShelf {
+  position: absolute;
+  left: 14px;
+  bottom: -4px;
+  width: 132px;
+  height: calc(var(--extra, 60px) + 48px);
+  border: 6px solid #8a6244;
+  border-bottom-width: 10px;
+  border-radius: 10px 10px 4px 4px;
+  background:
+    repeating-linear-gradient(180deg, transparent 0 30px, #8a6244 30px 36px),
+    repeating-linear-gradient(90deg, #e88aa6 0 9px, #5b8fd6 9px 17px, #e8b931 17px 26px, #4fa36b 26px 33px, #9b7fd1 33px 41px),
+    #f2d6a6;
+}
+
+/* 라이브러리 이용 방법 팻말: 책장 오른쪽 바닥에 서 있는 나무 팻말 (마을 "오시는 길"과 같은 모양) */
 .libSign {
   position: absolute;
-  top: 16%;
-  left: 158px;
-  padding: 5px 8px;
+  left: 160px;
+  bottom: 14px;
+  padding: 4px 8px;
   border: 3px solid #8a6244;
   border-radius: 8px;
   background: #fff9ec;
   color: #4a3f35;
-  font-size: 13px;
+  font-size: 12px;
+  line-height: 1.25;
+  text-align: center;
   white-space: nowrap;
   cursor: pointer;
+  z-index: 1;
 }
 
 .libSign::after {
   content: "";
   position: absolute;
   left: 50%;
-  bottom: -14px;
-  width: 4px;
-  height: 11px;
-  margin-left: -2px;
+  bottom: -17px;
+  width: 5px;
+  height: 14px;
+  margin-left: -2.5px;
+  border-radius: 0 0 2px 2px;
   background: #8a6244;
 }
 

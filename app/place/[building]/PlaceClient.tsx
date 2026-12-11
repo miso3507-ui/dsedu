@@ -471,7 +471,7 @@ function HallPlace({
         open={sheet !== null}
         title={
           sheet === "libguide"
-            ? "📚 라이브러리 이용 안내"
+            ? "📚 라이브러리 이용 방법"
             : sheet === "library"
             ? "The Library"
             : sheet === "pizza"
@@ -564,7 +564,7 @@ const HINTS: Partial<Record<RoomKind, string>> = {
   meeting: "반짝이는 책상을 누르면 앉아요",
   classroom: "반짝이는 책상을 누르면 앉아요",
   hall: "반짝이는 의자를 누르면 앉아요",
-  cafe: "카운터, 책장, 이용 안내 팻말을 눌러 보세요",
+  cafe: "카운터, 책장, 이용 방법 팻말을 눌러 보세요",
 };
 
 /** 화면 맨 위로. 스크롤은 창이 아니라 휴대폰 폭 틀(.phone) 안에서 일어난다 */

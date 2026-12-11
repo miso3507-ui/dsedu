@@ -155,7 +155,7 @@ export default function RoomScene({ kind, label, children, onOpen, onSay, others
   const growth = 1 + Math.min(water, PLANT_MAX) * 0.08;
 
   return (
-    <div className={`${styles.roomBox} ${viewer ? styles.viewerBox : ""}`}>
+    <div className={`${styles.roomBox} ${kind === "cafe" ? styles.cafeBox : ""} ${viewer ? styles.viewerBox : ""}`}>
     <section
       className={`${styles.room} ${styles[kind]} ${viewer ? styles.viewer : ""}`}
       aria-label={label}
@@ -291,9 +291,11 @@ function wallItems(kind: RoomKind, note?: string) {
     case "cafe":
       return (
         <>
-          <div className={styles.bookshelf} data-obj="library" />
+          <div className={styles.libShelf} data-obj="library" />
           <div className={styles.libSign} data-obj="libguide">
-            이용 안내
+            라이브러리
+            <br />
+            이용 방법
           </div>
           <div className={styles.menuBoard} data-obj="cafe">
             CAFE
