@@ -244,7 +244,7 @@ export default function VillageClient() {
           <a className="btn" href={TRAINING_PLACE.mapUrl} target="_blank" rel="noopener noreferrer">
             지도에서 보기 ↗
           </a>
-          <p className={styles.dirPark}>🚗 교육 하루 전까지 주차를 신청해 주세요. 숙소도 같은 곳에서 신청해요.</p>
+          <p className={styles.dirPark}>🚗 교육 하루 전까지 주차 및 숙소를 신청해 주세요.</p>
           <a className="btn btnLight" href={PARKING_URL} target="_blank" rel="noopener noreferrer">
             주차·숙소 신청하기 ↗
           </a>

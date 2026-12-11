@@ -8,7 +8,7 @@ export default function ParkingNote({ course }: { course: PublicCourse }) {
   return (
     <div className={styles.note}>
       <p className={styles.text}>
-        🚗 <b>교육 하루 전({parkingDeadline(course)})까지</b> 주차를 신청해 주세요. 숙소도 같은 곳에서 신청해요.
+        🚗 <b>교육 하루 전({parkingDeadline(course)})까지</b> 주차 및 숙소를 신청해 주세요.
       </p>
       <a className={`btn btnLight ${styles.link}`} href={PARKING_URL} target="_blank" rel="noopener noreferrer">
         주차·숙소 신청하기 ↗
