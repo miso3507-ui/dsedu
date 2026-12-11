@@ -294,7 +294,7 @@ function HallPlace({
   const [floorNo, setFloorNo] = useState<number | null>(null);
   const [bubble, setBubble] = useBubble();
   const [held, setHeld] = useState<Held | null>(null);
-  const [sheet, setSheet] = useState<"cafe" | "library" | "pizza" | "comics" | "music" | null>(null);
+  const [sheet, setSheet] = useState<"cafe" | "library" | "libguide" | "pizza" | "comics" | "music" | null>(null);
   const closeSheet = useCallback(() => setSheet(null), []);
   const floors = FLOORS[building];
   const name = BUILDING_NAMES[building];
@@ -470,7 +470,9 @@ function HallPlace({
       <ActivitySheet
         open={sheet !== null}
         title={
-          sheet === "library"
+          sheet === "libguide"
+            ? "📚 라이브러리 이용 안내"
+            : sheet === "library"
             ? "The Library"
             : sheet === "pizza"
               ? "피자"
@@ -482,7 +484,9 @@ function HallPlace({
         }
         onClose={closeSheet}
       >
-        {sheet === "music" ? (
+        {sheet === "libguide" ? (
+          <LibraryGuide />
+        ) : sheet === "music" ? (
           <MusicBox
             playing={song}
             onChange={(id, message) => {
@@ -521,6 +525,28 @@ function HallPlace({
   );
 }
 
+/** 본사 5층 라이브러리 이용 안내 (책장 옆 팻말) */
+function LibraryGuide() {
+  return (
+    <div className={styles.libGuide}>
+      <p>
+        📚 <b>책 대여</b>: 1인 최대 <b>5권</b>, <b>14일</b>간
+      </p>
+      <p>
+        🏷️ <b>빌리는 방법</b>: 6층 사서데스크의 <b>무인 도서 대출·반납기</b>를 이용해 주세요
+      </p>
+      <p>
+        📱 <b>전자책 대여</b>: 1인 최대 <b>3권</b>
+      </p>
+      <p>
+        ✍️ <b>리뷰</b>를 쓰면 <b>0.3학점</b>을 받아요
+      </p>
+      <p className={styles.libGuideNote}>자세한 이용 방법은 회사 내부망에서 확인해 주세요.</p>
+      <ELibraryLink />
+    </div>
+  );
+}
+
 /** 본사 5층 라이브러리: 회사 교보 전자도서관 바로가기 */
 function ELibraryLink() {
   return (
@@ -538,7 +564,7 @@ const HINTS: Partial<Record<RoomKind, string>> = {
   meeting: "반짝이는 책상을 누르면 앉아요",
   classroom: "반짝이는 책상을 누르면 앉아요",
   hall: "반짝이는 의자를 누르면 앉아요",
-  cafe: "카운터, 책장, 의자, 화분을 눌러 보세요",
+  cafe: "카운터, 책장, 이용 안내 팻말을 눌러 보세요",
 };
 
 /** 화면 맨 위로. 스크롤은 창이 아니라 휴대폰 폭 틀(.phone) 안에서 일어난다 */

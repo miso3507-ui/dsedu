@@ -268,6 +268,32 @@
   letter-spacing: 2px;
 }
 
+/* 라이브러리 책장 옆 나무 팻말 */
+.libSign {
+  position: absolute;
+  top: 16%;
+  left: 158px;
+  padding: 5px 8px;
+  border: 3px solid #8a6244;
+  border-radius: 8px;
+  background: #fff9ec;
+  color: #4a3f35;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.libSign::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -14px;
+  width: 4px;
+  height: 11px;
+  margin-left: -2px;
+  background: #8a6244;
+}
+
 .bookshelf {
   position: absolute;
   top: 10%;

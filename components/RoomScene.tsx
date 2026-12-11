@@ -22,7 +22,7 @@ const SEATS: Partial<Record<RoomKind, { seat: Seat; y: number }>> = {
 };
 
 /** 눌러서 쓰는 가구. cafe·library는 창을 여는 일이라 방 밖(부모)에서 처리한다 */
-export type RoomObject = "seat" | "bed" | "plant" | "cafe" | "library" | "pizza" | "comics" | "music";
+export type RoomObject = "seat" | "bed" | "plant" | "cafe" | "library" | "libguide" | "pizza" | "comics" | "music";
 
 type Rect = { left: number; top: number; width: number; height: number };
 
@@ -41,7 +41,7 @@ type Props = {
   label: string;
   children?: ReactNode;
   /** 카페 카운터·책장을 눌렀을 때 */
-  onOpen?: (obj: "cafe" | "library" | "pizza" | "comics" | "music") => void;
+  onOpen?: (obj: "cafe" | "library" | "libguide" | "pizza" | "comics" | "music") => void;
   /** 전축에서 노래가 나오는 중 (음표가 떠오른다) */
   music?: boolean;
   /** 캐릭터 말풍선 */
@@ -96,7 +96,7 @@ export default function RoomScene({ kind, label, children, onOpen, onSay, others
     const obj = objEl?.dataset.obj as RoomObject | undefined;
     const box = objEl?.getBoundingClientRect();
 
-    if (obj === "cafe" || obj === "library" || obj === "pizza" || obj === "comics" || obj === "music") {
+    if (obj === "cafe" || obj === "library" || obj === "libguide" || obj === "pizza" || obj === "comics" || obj === "music") {
       onOpen?.(obj);
       return;
     }
@@ -292,6 +292,9 @@ function wallItems(kind: RoomKind, note?: string) {
       return (
         <>
           <div className={styles.bookshelf} data-obj="library" />
+          <div className={styles.libSign} data-obj="libguide">
+            이용 안내
+          </div>
           <div className={styles.menuBoard} data-obj="cafe">
             CAFE
           </div>

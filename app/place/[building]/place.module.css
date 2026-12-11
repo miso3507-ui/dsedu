@@ -302,3 +302,19 @@
   text-align: center;
   text-decoration: none;
 }
+
+.libGuide {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 17px;
+}
+
+.libGuide p {
+  margin: 0;
+}
+
+.libGuideNote {
+  font-size: 15px;
+  opacity: 0.8;
+}
