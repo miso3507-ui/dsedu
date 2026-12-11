@@ -165,7 +165,7 @@ export default function RoomScene({ kind, label, children, onOpen, onSay, others
   const growth = 1 + Math.min(water, PLANT_MAX) * 0.08;
 
   return (
-    <div className={`${styles.roomBox} ${kind === "cafe" ? styles.cafeBox : ""} ${viewer ? styles.viewerBox : ""}`}>
+    <div className={`${styles.roomBox} ${viewer ? styles.viewerBox : ""}`}>
     <section
       className={`${styles.room} ${styles[kind]} ${viewer ? styles.viewer : ""}`}
       aria-label={label}

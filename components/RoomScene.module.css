@@ -3,7 +3,7 @@
  * 위쪽에는 화면 높이에 맞춰 벽만 더 보여 줘서(--extra) 창문·책장이 잘리지 않고 방이 넓어 보인다.
  */
 .roomBox {
-  --extra: clamp(60px, 16dvh, 170px);
+  --extra: clamp(40px, 10dvh, 90px);
   /* 아래 패널이 둥근 모서리로 20px 덮으므로 그만큼 바닥을 더 그려 사람이 가려지지 않게 한다 */
   --under: 20px;
   padding-bottom: var(--under);
@@ -20,14 +20,14 @@
 
 .wall {
   position: absolute;
-  inset: calc(-1 * var(--extra)) 0 45% 0;
+  inset: calc(-1 * var(--extra)) 0 62% 0;
   background: repeating-linear-gradient(90deg, #fbe9c8 0 24px, #f6dfb6 24px 48px);
   border-bottom: 8px solid #d9b98c;
 }
 
 .floor {
   position: absolute;
-  inset: 55% 0 calc(-1 * var(--under)) 0;
+  inset: 38% 0 calc(-1 * var(--under)) 0;
   background: repeating-linear-gradient(0deg, #e8c99b 0 18px, #dfbd8c 18px 20px);
 }
 
@@ -268,12 +268,8 @@
   letter-spacing: 2px;
 }
 
-/* 카페·라이브러리: 벽은 낮게, 바닥은 넓게 */
-.cafeBox {
-  --extra: clamp(40px, 10dvh, 90px);
-}
 /* 천장 몰딩: 벽 위가 잘려 보이지 않게. 위 16px은 층 버튼 줄에 가려서 그 아래부터 그린다 */
-.cafe .wall::before {
+.wall::before {
   content: "";
   position: absolute;
   inset: 0 0 auto;
@@ -281,14 +277,8 @@
   background: #e2c49c;
   border-bottom: 4px solid #d1ad7f;
 }
-.cafe .wall {
-  bottom: 62%;
-}
-.cafe .floor {
-  top: 38%;
-}
-/* 바닥이 넓어진 만큼(17%) 가구를 그대로 아래쪽에 둔다 (앉는 자리와 맞게) */
-.cafe .floor > * {
+/* 모든 방: 벽은 낮게(38%), 바닥은 넓게(62%). 바닥이 넓어진 만큼(17%) 가구를 아래로 내려 앉는 자리와 맞춘다 */
+.floor > * {
   margin-top: 34px;
 }
 

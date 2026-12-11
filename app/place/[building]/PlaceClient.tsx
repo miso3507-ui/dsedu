@@ -427,7 +427,6 @@ function HallPlace({
 
       <section className={styles.panel}>
         {HINTS[current.kind] ? <p className={styles.hint}>✨ {HINTS[current.kind]}</p> : null}
-        {current.kind === "cafe" ? <ELibraryLink /> : null}
         <div className={styles.list}>
           {status === "loading" && here.length === 0 ? <Loading /> : null}
           {status === "error" ? <LoadError retry={retry} /> : null}
@@ -502,7 +501,6 @@ function HallPlace({
           />
         ) : sheet ? (
           <>
-            {sheet === "library" ? <ELibraryLink /> : null}
             <CafeLibrary
               show={sheet}
               onPick={(h, message) => {
@@ -512,6 +510,7 @@ function HallPlace({
                 scrollToTop("smooth");
               }}
             />
+            {sheet === "library" ? <ELibraryLink /> : null}
           </>
         ) : null}
         {held ? (
