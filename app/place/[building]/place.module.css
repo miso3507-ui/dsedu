@@ -294,3 +294,11 @@
 .reaction:active {
   transform: scale(0.88);
 }
+
+.elib {
+  display: block;
+  width: 100%;
+  margin: 0 0 8px;
+  text-align: center;
+  text-decoration: none;
+}

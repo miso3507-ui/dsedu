@@ -4,6 +4,9 @@ import { formatMonthDay } from "@/lib/date";
 /** 연수원 숙소·주차 신청 앱 (담당자가 따로 만든 앱. 대신동은 링크만 건다) */
 export const PARKING_URL = "https://tinyurl.com/edu-daishin";
 
+/** 회사 교보 전자도서관 (본사 5층 라이브러리에서 바로가기) */
+export const ELIBRARY_URL = "https://daishin.dkyobobook.co.kr/main.ink";
+
 const naverMap = (q: string) => `https://map.naver.com/p/search/${encodeURIComponent(q)}`;
 
 /** 오시는 길 (마을 건물 입구 표지판). parking: 주차·숙소 신청 안내를 붙일지 */

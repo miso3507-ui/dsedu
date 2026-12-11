@@ -6,6 +6,7 @@ import Character from "@/components/Character";
 import CafeLibrary, { HeldIcon, type Held } from "@/components/CafeLibrary";
 import CourseCard from "@/components/CourseCard";
 import ParkingNote from "@/components/ParkingNote";
+import { ELIBRARY_URL } from "@/lib/parking";
 import JoinBox from "@/components/JoinBox";
 import MusicBox from "@/components/MusicBox";
 import { stopMusic } from "@/lib/music";
@@ -426,10 +427,13 @@ function HallPlace({
 
       <section className={styles.panel}>
         {HINTS[current.kind] ? <p className={styles.hint}>✨ {HINTS[current.kind]}</p> : null}
+        {current.kind === "cafe" ? <ELibraryLink /> : null}
         <div className={styles.list}>
           {status === "loading" && here.length === 0 ? <Loading /> : null}
           {status === "error" ? <LoadError retry={retry} /> : null}
-          {status === "ready" && here.length === 0 ? <p className={styles.empty}>이 층에서 열리는 교육이 없어요</p> : null}
+          {status === "ready" && here.length === 0 ? (
+            <p className={styles.empty}>이 층에서 열리는 교육이 없어요</p>
+          ) : null}
           {status !== "error" ? here.map((c) => <CourseCard key={c.id} course={c} expanded />) : null}
         </div>
         <div className={styles.greet}>
@@ -439,27 +443,45 @@ function HallPlace({
           <ChatBar onSend={talk} />
           {/* 작은 인사하기 옆에 리액션 버튼 (모든 층) */}
           <div className={styles.reactions} role="group" aria-label="리액션 보내기">
-              <button type="button" className={`btn btnLight btnSmall ${styles.greetSmall}`} onClick={() => talk("안녕하세요!")}>
-                인사하기
+            <button
+              type="button"
+              className={`btn btnLight btnSmall ${styles.greetSmall}`}
+              onClick={() => talk("안녕하세요!")}
+            >
+              인사하기
+            </button>
+            {REACTIONS.map((e) => (
+              <button
+                key={e}
+                type="button"
+                className={styles.reaction}
+                aria-label={`${e} 보내기`}
+                onClick={() => {
+                  if (react(e)) pop(e);
+                }}
+              >
+                {e}
               </button>
-              {REACTIONS.map((e) => (
-                <button
-                  key={e}
-                  type="button"
-                  className={styles.reaction}
-                  aria-label={`${e} 보내기`}
-                  onClick={() => {
-                    if (react(e)) pop(e);
-                  }}
-                >
-                  {e}
-                </button>
-              ))}
+            ))}
           </div>
         </div>
       </section>
 
-      <ActivitySheet open={sheet !== null} title={sheet === "library" ? "The Library" : sheet === "pizza" ? "피자" : sheet === "comics" ? "만화책 빌리기" : sheet === "music" ? "노래 듣기" : "카페"} onClose={closeSheet}>
+      <ActivitySheet
+        open={sheet !== null}
+        title={
+          sheet === "library"
+            ? "The Library"
+            : sheet === "pizza"
+              ? "피자"
+              : sheet === "comics"
+                ? "만화책 빌리기"
+                : sheet === "music"
+                  ? "노래 듣기"
+                  : "카페"
+        }
+        onClose={closeSheet}
+      >
         {sheet === "music" ? (
           <MusicBox
             playing={song}
@@ -471,15 +493,18 @@ function HallPlace({
             }}
           />
         ) : sheet ? (
-          <CafeLibrary
-            show={sheet}
-            onPick={(h, message) => {
-              setSheet(null);
-              setHeld(h);
-              setBubble(message);
-              scrollToTop("smooth");
-            }}
-          />
+          <>
+            {sheet === "library" ? <ELibraryLink /> : null}
+            <CafeLibrary
+              show={sheet}
+              onPick={(h, message) => {
+                setSheet(null);
+                setHeld(h);
+                setBubble(message);
+                scrollToTop("smooth");
+              }}
+            />
+          </>
         ) : null}
         {held ? (
           <ActivityButton
@@ -493,6 +518,15 @@ function HallPlace({
         ) : null}
       </ActivitySheet>
     </main>
+  );
+}
+
+/** 본사 5층 라이브러리: 회사 교보 전자도서관 바로가기 */
+function ELibraryLink() {
+  return (
+    <a className={`btn ${styles.elib}`} href={ELIBRARY_URL} target="_blank" rel="noopener noreferrer">
+      📱 전자도서관 바로가기 ↗
+    </a>
   );
 }
 
