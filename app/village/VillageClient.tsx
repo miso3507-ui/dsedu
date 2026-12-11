@@ -247,7 +247,7 @@ export default function VillageClient() {
             {PLACE_INFO[sign].parking ? (
               <>
                 <p className={styles.dirPark}>🚗 교육 하루 전까지 주차 및 숙소를 신청해 주세요.</p>
-                <a className="btn btnLight" href={PARKING_URL} target="_blank" rel="noopener noreferrer">
+                <a className="btn" href={PARKING_URL} target="_blank" rel="noopener noreferrer">
                   주차·숙소 신청하기 ↗
                 </a>
               </>
