@@ -92,8 +92,15 @@ export default function CafeLibrary({ show, onPick }: Props) {
   );
 }
 
-/** 손에 든 컵·책 (CSS로 그림) */
-export function HeldIcon({ held }: { held: Held }) {
+/** 손에 든 컵·책 (CSS로 그림). reading: 앉아서 책을 펼쳐 읽는 모습 */
+export function HeldIcon({ held, reading = false }: { held: Held; reading?: boolean }) {
+  if (held.kind === "book" && reading) {
+    return (
+      <span className={styles.openBook} style={{ borderColor: held.color }} aria-hidden="true">
+        <span className={styles.readMark}>📖</span>
+      </span>
+    );
+  }
   if (held.kind === "pizza") {
     return <span className={styles.slice} style={{ borderTopColor: held.color }} aria-hidden="true" />;
   }

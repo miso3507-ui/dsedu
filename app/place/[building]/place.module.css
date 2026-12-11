@@ -303,6 +303,25 @@
   text-decoration: none;
 }
 
+/* 빌린 책을 들고 있을 때 안내 + 반납 */
+.bookNote {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: #eef6fb;
+  font-size: 16px;
+  line-height: 1.4;
+  word-break: keep-all;
+}
+
+.bookNote button {
+  flex: none;
+}
+
 .libGuide {
   display: flex;
   flex-direction: column;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import Character from "@/components/Character";
 import CafeLibrary, { HeldIcon, type Held } from "@/components/CafeLibrary";
@@ -304,6 +304,8 @@ function HallPlace({
   const [floorNo, setFloorNo] = useState<number | null>(null);
   const [bubble, setBubble] = useBubble();
   const [held, setHeld] = useState<Held | null>(null);
+  // 앉아 있으면 빌린 책을 펼쳐 읽는다
+  const [sitting, setSitting] = useState(false);
   const [sheet, setSheet] = useState<"cafe" | "library" | "libguide" | "cafeguide" | "pizza" | "comics" | "music" | null>(null);
   const closeSheet = useCallback(() => setSheet(null), []);
   const floors = FLOORS[building];
@@ -319,10 +321,33 @@ function HallPlace({
   // 회의실·교육장·강당: 리액션을 누르면 같은 방 모두의 화면에 이모지가 떠오른다
   const { floaters, pop } = useFloaters();
   const { peers, bubbles, update, say, react } = useSpace(space, me, undefined, pop);
-  const onPose = useCallback((p: RoomPose) => update({ x: p.x, y: p.y, pose: p.pose }), [update]);
+  const onPose = useCallback(
+    (p: RoomPose) => {
+      update({ x: p.x, y: p.y, pose: p.pose });
+      setSitting(p.pose === "sit");
+    },
+    [update],
+  );
   useEffect(() => {
     update({ held });
   }, [held, update]);
+  // 라이브러리에서 빌린 책은 층·건물을 옮겨도 들고 다닌다 (이 탭에서만, 기기 밖으로 보내지 않음)
+  // 처음 불러오기 전에는 저장하지 않는다 (빈 손으로 덮어써 책을 잃지 않게)
+  const bookLoaded = useRef(false);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setHeld(loadBook());
+  }, []);
+  useEffect(() => {
+    if (!bookLoaded.current) {
+      bookLoaded.current = true;
+      return;
+    }
+    saveBook(held);
+  }, [held]);
+  useEffect(() => {
+    if (sitting && held?.kind === "book") setBubble("책을 읽고 있어요");
+  }, [sitting, held, setBubble]);
   const talk = (text: string) => {
     setBubble(text);
     say(text);
@@ -338,7 +363,7 @@ function HallPlace({
   const choose = (f: number) => {
     setSong(null);
     setFloorNo(f);
-    setHeld(null);
+    setHeld((h) => (h?.kind === "book" ? h : null));
     window.history.replaceState(null, "", `/place/${building}?floor=${f}`);
     scrollToTop("auto");
   };
@@ -421,7 +446,7 @@ function HallPlace({
               avatar={p.avatar}
               bubble={bubbles[p.id] ?? null}
               size={48}
-              held={p.held ? <HeldIcon held={p.held} /> : null}
+              held={p.held ? <HeldIcon held={p.held} reading={p.pose === "sit"} /> : null}
             />
           ),
         }))}
@@ -431,12 +456,20 @@ function HallPlace({
           avatar={me.avatar}
           bubble={bubble}
           size={48}
-          held={held ? <HeldIcon held={held} /> : null}
+          held={held ? <HeldIcon held={held} reading={sitting} /> : null}
         />
       </RoomScene>
 
       <section className={styles.panel}>
         {HINTS[current.kind] ? <p className={styles.hint}>✨ {HINTS[current.kind]}</p> : null}
+        {held?.kind === "book" ? (
+          <p className={styles.bookNote}>
+            📕 빌린 책을 들고 있어요. 의자나 책상에 앉으면 읽을 수 있어요
+            <button type="button" className="btn btnSmall btnLight" onClick={() => setHeld(null)}>
+              반납하기
+            </button>
+          </p>
+        ) : null}
         <div className={styles.list}>
           {status === "loading" && here.length === 0 ? <Loading /> : null}
           {status === "error" ? <LoadError retry={retry} /> : null}
@@ -536,6 +569,26 @@ function HallPlace({
       </ActivitySheet>
     </main>
   );
+}
+
+const BOOK_KEY = "dsd.heldBook";
+
+function loadBook(): Held | null {
+  try {
+    const v = JSON.parse(sessionStorage.getItem(BOOK_KEY) ?? "null");
+    return v && v.kind === "book" && typeof v.color === "string" ? { kind: "book", color: v.color } : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveBook(held: Held | null) {
+  try {
+    if (held?.kind === "book") sessionStorage.setItem(BOOK_KEY, JSON.stringify(held));
+    else sessionStorage.removeItem(BOOK_KEY);
+  } catch {
+    /* 저장 못 해도 이 화면에서는 계속 들고 있다 */
+  }
 }
 
 /** 본사 5층 카페 이용 방법 (CAFE 간판 아래 팻말). 내용은 담당자에게 받은 것만 쓴다 */

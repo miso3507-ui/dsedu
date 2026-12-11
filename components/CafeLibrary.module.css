@@ -86,6 +86,38 @@
   box-shadow: inset 4px 0 0 rgba(0, 0, 0, 0.15), inset -3px 0 0 #fff;
 }
 
+/* 앉아서 펼친 책: 양쪽 흰 쪽 + 책 색 표지 테두리, 가운데 접힌 선 */
+.openBook {
+  position: relative;
+  display: inline-block;
+  width: 34px;
+  height: 20px;
+  margin-right: 4px;
+  border: 3px solid;
+  border-radius: 4px;
+  background:
+    linear-gradient(90deg, transparent 0 calc(50% - 1px), #c9b89a calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)),
+    repeating-linear-gradient(180deg, #fff 0 4px, #eee4d2 4px 5px);
+  animation: readBob 2.4s ease-in-out infinite;
+}
+
+.readMark {
+  position: absolute;
+  top: -22px;
+  right: -14px;
+  font-size: 16px;
+}
+
+@keyframes readBob {
+  0%,
+  100% {
+    transform: rotate(-3deg);
+  }
+  50% {
+    transform: rotate(3deg);
+  }
+}
+
 /* 피자 한 조각: 아래로 뾰족한 삼각형 + 갈색 테두리(빵) */
 .slice {
   display: inline-block;
