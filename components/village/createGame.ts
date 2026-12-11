@@ -12,6 +12,7 @@ import {
   COLS,
   GRID,
   HOOP,
+  SIGN,
   PLAYGROUND,
   POND,
   POND_SWIM,
@@ -41,6 +42,8 @@ export type VillageOptions = {
   onShout?: (text: string) => void;
   /** 숨은 고양이에게 닿았을 때 */
   onCat?: () => void;
+  /** 연수원 입구 "오시는 길" 표지판을 눌렀을 때 */
+  onSign?: () => void;
   /** OX 퀴즈 중 공터 O·X 쪽에 멈춰 섰을 때 */
   onOxZone?: (pick: boolean) => void;
   /** 전광판: 내 캐릭터 없이 마을 전체를 한 화면에 보여 주고, 눌러도 아무 일도 없다 */
@@ -175,6 +178,7 @@ class VillageScene extends Phaser.Scene {
     this.drawBuildings();
     this.drawTrees();
     this.drawBenches();
+    this.drawSign();
     this.drawPlayground();
     this.drawSky();
     if (!this.opts.viewer) {
@@ -443,6 +447,25 @@ class VillageScene extends Phaser.Scene {
   }
 
   /** 벤치: 등받이는 캐릭터 뒤, 앉는 판 앞면은 캐릭터 앞에 그려서 앉은 것처럼 보이게 한다 */
+  /** 연수원 문 옆 나무 표지판: "오시는 길" */
+  private drawSign() {
+    const { x: cx, y: cy } = center(SIGN);
+    const g = this.add.graphics().setDepth(cy);
+    g.fillStyle(0x000000, 0.12);
+    g.fillEllipse(cx, cy + 13, 22, 6);
+    g.fillStyle(0x8a6244, 1);
+    g.fillRoundedRect(cx - 2, cy - 2, 4, 16, 2);
+    g.fillStyle(0xfff9ec, 1);
+    g.lineStyle(3, 0x8a6244, 1);
+    g.fillRoundedRect(cx - 19, cy - 16, 38, 18, 5);
+    g.strokeRoundedRect(cx - 19, cy - 16, 38, 18, 5);
+    this.add
+      .text(cx, cy - 7, "오시는 길", { fontFamily: this.opts.fontFamily, fontSize: "9px", color: "#4a3f35" })
+      .setOrigin(0.5)
+      .setResolution(3)
+      .setDepth(cy + 0.5);
+  }
+
   private drawBenches() {
     for (const b of BENCHES) {
       const { x: cx, y: cy } = center(b.at);
@@ -1327,6 +1350,12 @@ class VillageScene extends Phaser.Scene {
     if (banner) {
       this.walkToBuilding(banner.id);
       this.pendingFloor = banner.floor;
+      return;
+    }
+    // 연수원 입구 표지판: 오시는 길 창을 연다
+    const sc = center(SIGN);
+    if (Math.abs(wx - sc.x) <= 22 && wy >= sc.y - 22 && wy <= sc.y + 16) {
+      this.opts.onSign?.();
       return;
     }
     // 공터: 축구공을 누르면 가서 차고, 농구공을 누르면 주우러 가고, 골대를 누르면 던진다

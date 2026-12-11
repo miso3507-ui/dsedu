@@ -14,6 +14,8 @@ import { getLastPlace, getOxPick, hasSeenIntro, markIntroSeen, setOxPick } from 
 import { REACTIONS, useSpace } from "@/lib/presence";
 import { spotOf } from "@/lib/village-map";
 import type { VillageController } from "@/components/village/createGame";
+import ActivitySheet from "@/components/ActivitySheet";
+import { PARKING_URL, TRAINING_PLACE } from "@/lib/parking";
 import styles from "./village.module.css";
 
 const GOING_TEXT: Record<BuildingId, string> = { home: "My홈으로", hq: "본사로", training: "연수원으로" };
@@ -25,6 +27,8 @@ export default function VillageClient() {
   const hostRef = useRef<HTMLDivElement>(null);
   const gameRef = useRef<VillageController | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [signOpen, setSignOpen] = useState(false);
+  const closeSign = useCallback(() => setSignOpen(false), []);
   const [intro, setIntro] = useState(false);
   const [going, setGoing] = useState<BuildingId | null>(null);
   // 같은 마을 사람들 (Realtime). 받은 말풍선은 지도 위 그 사람 머리 위에 띄운다
@@ -108,6 +112,7 @@ export default function VillageClient() {
             setOxPick(ox.round, pick);
             l.vote(ox.round, pick, nickname);
           },
+          onSign: () => setSignOpen(true),
           onCat: async () => {
             const { cat: c, nickname } = catRef.current;
             if (!c.game || c.game.status !== "playing" || !nickname) return;
@@ -232,6 +237,19 @@ export default function VillageClient() {
         </div>
       </footer>
 
+      <ActivitySheet open={signOpen} title="🏫 연수원 오시는 길" onClose={closeSign}>
+        <div className={styles.directions}>
+          <p className={styles.dirName}>📍 {TRAINING_PLACE.name}</p>
+          {TRAINING_PLACE.address ? <p className={styles.dirAddr}>{TRAINING_PLACE.address}</p> : null}
+          <a className="btn" href={TRAINING_PLACE.mapUrl} target="_blank" rel="noopener noreferrer">
+            지도에서 보기 ↗
+          </a>
+          <p className={styles.dirPark}>🚗 교육 하루 전까지 주차를 신청해 주세요. 숙소도 같은 곳에서 신청해요.</p>
+          <a className="btn btnLight" href={PARKING_URL} target="_blank" rel="noopener noreferrer">
+            주차·숙소 신청하기 ↗
+          </a>
+        </div>
+      </ActivitySheet>
     </main>
   );
 }

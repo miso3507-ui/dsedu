@@ -116,3 +116,31 @@
 .reaction:active {
   transform: scale(0.88);
 }
+
+.directions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.directions a {
+  text-align: center;
+  text-decoration: none;
+}
+
+.dirName {
+  margin: 0;
+  font-size: 18px;
+}
+
+.dirAddr {
+  margin: -6px 0 0;
+  font-size: 16px;
+}
+
+.dirPark {
+  margin: 8px 0 0;
+  font-size: 16px;
+  line-height: 1.5;
+  word-break: keep-all;
+}
