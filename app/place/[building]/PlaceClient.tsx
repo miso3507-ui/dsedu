@@ -544,16 +544,16 @@ function LibraryGuide() {
   return (
     <div className={styles.libGuide}>
       <p>
-        📚 <b>책 대여</b>: 1인 최대 <b>5권</b>, <b>14일</b>간
+        📚 <b>대여</b>: 1인 최대 <b>5권</b>, <b>14일</b>간
       </p>
       <p>
-        🏷️ <b>빌리는 방법</b>: 6층 사서데스크의 <b>무인 도서 대출·반납기</b>를 이용해 주세요
+        🏷️ <b>방법</b>: 6층 사서데스크 <b>무인 도서 대출·반납기</b>를 이용해 주세요
       </p>
       <p>
         📱 <b>전자책 대여</b>: 1인 최대 <b>3권</b>
       </p>
       <p>
-        ✍️ <b>리뷰</b>를 쓰면 <b>0.3학점</b>을 받아요
+        ✍️ <b>리뷰</b> 작성은 <b>0.3학점</b>을 받아요
       </p>
       <p className={styles.libGuideNote}>자세한 이용 방법은 회사 내부망에서 확인해 주세요.</p>
       <ELibraryLink />
