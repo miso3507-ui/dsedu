@@ -1,0 +1,164 @@
+.col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.lead,
+.center,
+.note,
+.label,
+.count,
+.error {
+  margin: 0;
+  word-break: keep-all;
+}
+
+.lead {
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.center {
+  font-size: 17px;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.sentBig {
+  margin: 4px 0 0;
+  font-family: var(--font-title), sans-serif;
+  font-size: 24px;
+  text-align: center;
+}
+
+.note {
+  font-size: 15px;
+  line-height: 1.5;
+  opacity: 0.75;
+}
+
+.label {
+  font-family: var(--font-title), sans-serif;
+  font-size: 17px;
+}
+
+.count {
+  margin-top: -6px;
+  font-size: 14px;
+  text-align: right;
+  opacity: 0.6;
+}
+
+.error {
+  color: #c4472c;
+  font-size: 16px;
+}
+
+/* 줄 노트 편지지 */
+.paper {
+  width: 100%;
+  padding: 10px 14px;
+  border: 2px solid #e8d7b8;
+  border-radius: var(--radius-md);
+  background: repeating-linear-gradient(180deg, #fffdf6 0 27px, #f0e3c9 27px 28px);
+  color: #4a3f35;
+  font: inherit;
+  font-size: 16px;
+  line-height: 28px;
+  resize: vertical;
+}
+
+.choices {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.choice,
+.choiceOn {
+  min-height: 44px;
+  border: 2px solid #e8d7b8;
+  border-radius: 999px;
+  background: #fff9ec;
+  color: #4a3f35;
+  font: inherit;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.choiceOn {
+  border-color: #3ba776;
+  background: #3ba776;
+  color: #fff;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 2px solid #f0dcc0;
+  border-radius: var(--radius-md);
+  background: #fffdf6;
+  color: #4a3f35;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.waiting {
+  cursor: default;
+  opacity: 0.8;
+}
+
+.env {
+  font-size: 28px;
+}
+
+.itemText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 16px;
+}
+
+.itemText small {
+  font-size: 14px;
+  opacity: 0.7;
+}
+
+/* 펼친 편지 */
+.letter {
+  padding: 16px 18px;
+  border-radius: var(--radius-md);
+  background: repeating-linear-gradient(180deg, #fffdf6 0 27px, #f0e3c9 27px 28px);
+  box-shadow: 0 4px 0 #ead9b9;
+  animation: unfold 0.4s ease-out;
+}
+
+.letterHead {
+  margin: 0 0 6px;
+  font-family: var(--font-title), sans-serif;
+  font-size: 17px;
+}
+
+.letterBody {
+  margin: 0;
+  font-size: 17px;
+  line-height: 28px;
+  white-space: pre-wrap;
+  word-break: keep-all;
+}
+
+@keyframes unfold {
+  from {
+    transform: scaleY(0.3);
+    opacity: 0;
+  }
+  to {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}

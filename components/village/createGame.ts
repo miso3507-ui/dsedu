@@ -27,6 +27,7 @@ import {
   spotOf,
   type Bench,
   type Point,
+  MAILBOX,
 } from "@/lib/village-map";
 
 export type VillageOptions = {
@@ -44,6 +45,8 @@ export type VillageOptions = {
   onCat?: () => void;
   /** 건물 입구 "오시는 길" 표지판을 눌렀을 때 */
   onSign?: (id: "hq" | "training") => void;
+  /** 우체통을 눌렀다 */
+  onMailbox?: () => void;
   /** OX 퀴즈 중 공터 O·X 쪽에 멈춰 섰을 때 */
   onOxZone?: (pick: boolean) => void;
   /** 전광판: 내 캐릭터 없이 마을 전체를 한 화면에 보여 주고, 눌러도 아무 일도 없다 */
@@ -91,6 +94,8 @@ export type VillageController = {
   setLandscape: (on: boolean) => void;
   /** 빌린 책을 손에 든 모습 (책 색, null이면 빈손) */
   setHeldBook: (color: string | null) => void;
+  /** 우체통 깃발: 도착한 편지가 있으면 올린다 */
+  setMailFlag: (up: boolean) => void;
 };
 
 const STEP_MS = 150;
@@ -181,6 +186,7 @@ class VillageScene extends Phaser.Scene {
     this.drawTrees();
     this.drawBenches();
     this.drawSign();
+    this.drawMailbox();
     this.drawPlayground();
     this.drawSky();
     if (!this.opts.viewer) {
@@ -487,6 +493,42 @@ class VillageScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setResolution(3)
       .setDepth(cy + 0.5);
+  }
+
+  private mailFlag: Phaser.GameObjects.Graphics | null = null;
+
+  /** 우체통: 나무 기둥 위 빨간 우체통, 옆에 깃발 */
+  private drawMailbox() {
+    const { x: cx, y: cy } = center(MAILBOX);
+    const g = this.add.graphics().setDepth(cy);
+    g.fillStyle(0x000000, 0.12);
+    g.fillEllipse(cx, cy + 13, 22, 6);
+    g.fillStyle(0x8a6244, 1);
+    g.fillRoundedRect(cx - 2, cy - 2, 4, 15, 2);
+    g.fillStyle(0xe2603f, 1);
+    g.fillRoundedRect(cx - 10, cy - 18, 20, 18, { tl: 9, tr: 9, bl: 3, br: 3 });
+    g.lineStyle(2, 0xb8442a, 1);
+    g.strokeRoundedRect(cx - 10, cy - 18, 20, 18, { tl: 9, tr: 9, bl: 3, br: 3 });
+    g.fillStyle(0x4a3f35, 1);
+    g.fillRoundedRect(cx - 6, cy - 9, 12, 3, 1.5);
+    this.mailFlag = this.add.graphics().setDepth(cy + 0.5);
+    this.setMailFlag(false);
+  }
+
+  /** 도착한 편지가 있으면 깃발을 세우고, 없으면 눕힌다 */
+  setMailFlag(up: boolean) {
+    const f = this.mailFlag;
+    if (!f) return;
+    const { x: cx, y: cy } = center(MAILBOX);
+    f.clear();
+    f.fillStyle(0x6b6f78, 1);
+    if (up) {
+      f.fillRect(cx + 10, cy - 24, 2, 16);
+      f.fillStyle(0xf5c542, 1);
+      f.fillTriangle(cx + 12, cy - 24, cx + 22, cy - 20, cx + 12, cy - 16);
+    } else {
+      f.fillRect(cx + 10, cy - 9, 10, 2);
+    }
   }
 
   private drawBenches() {
@@ -1384,6 +1426,12 @@ class VillageScene extends Phaser.Scene {
       this.opts.onSign?.(sign.id);
       return;
     }
+    // 우체통: 편지 창을 연다
+    const mb = center(MAILBOX);
+    if (Math.abs(wx - mb.x) <= 18 && wy >= mb.y - 26 && wy <= mb.y + 16) {
+      this.opts.onMailbox?.();
+      return;
+    }
     // 공터: 축구공을 누르면 가서 차고, 농구공을 누르면 주우러 가고, 골대를 누르면 던진다
     if (!this.ballBusy && near(this.soccer, wx, wy)) {
       this.standUp();
@@ -1717,6 +1765,7 @@ export function createVillageGame(parent: HTMLElement, opts: VillageOptions): Vi
     sitNearestBench: () => whenReady(() => scene.sitNearestBench()),
     swim: () => whenReady(() => scene.swim()),
     setHeldBook: (color) => whenReady(() => scene.setHeldBook(color)),
+    setMailFlag: (up) => whenReady(() => scene.setMailFlag(up)),
     setPeers: (peers) => whenReady(() => scene.setPeers(peers)),
     sayPeer: (id, text) => whenReady(() => scene.sayPeer(id, text)),
     setEvents: (events) => whenReady(() => scene.setEvents(events)),

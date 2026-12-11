@@ -2,7 +2,8 @@ import { connection, NextResponse } from "next/server";
 import { sendNotification, setVapidDetails } from "web-push";
 import { readEnv, requireEnv } from "@/lib/env";
 import { PUBLIC_COURSE_COLUMNS, type PublicCourse } from "@/lib/courses";
-import { fromKstDateKey } from "@/lib/date";
+import { fromKstDateKey, kstDateKey } from "@/lib/date";
+import { addDaysKey, letterDate } from "@/lib/letters";
 import { messageFor } from "@/lib/notify-message";
 import { noticesDueOn } from "@/lib/notify-schedule";
 import { getServerSupabase } from "@/lib/supabase/server";
@@ -98,9 +99,58 @@ export async function GET(req: Request) {
       }
     }
 
-    return NextResponse.json({ ok: true, now: now.toISOString(), cleaned, report });
+    const letters = await sendLetters(db, kstDateKey(now));
+
+    return NextResponse.json({ ok: true, now: now.toISOString(), cleaned, report, letters });
   } catch (err) {
     console.error("[cron/notify]", err);
     return NextResponse.json({ error: "server" }, { status: 500 });
   }
+}
+
+/**
+ * 우체통 편지: 도착일이 된 편지마다 쓴 기기에 알림을 한 번 보내고 알림 주소를 지운다.
+ * 도착하고 90일 지난 편지는 지운다 (열어 본 편지는 기기에 남아 있다).
+ */
+async function sendLetters(db: ReturnType<typeof getServerSupabase>, today: string) {
+  const { count: removed, error: delErr } = await db
+    .from("letters")
+    .delete({ count: "exact" })
+    .lt("deliver_on", addDaysKey(today, -90));
+  if (delErr) throw delErr;
+
+  const { data, error } = await db
+    .from("letters")
+    .select("id, written_on, endpoint, p256dh, auth")
+    .lte("deliver_on", today)
+    .is("notified_at", null);
+  if (error) throw error;
+
+  let sent = 0;
+  let failed = 0;
+  for (const l of data ?? []) {
+    if (l.endpoint && l.p256dh && l.auth) {
+      try {
+        await sendNotification(
+          { endpoint: l.endpoint, keys: { p256dh: l.p256dh, auth: l.auth } },
+          JSON.stringify({
+            title: "대신동 우체통",
+            body: `📮 ${letterDate(l.written_on)}의 내가 보낸 편지가 도착했어요`,
+            url: "/village?letter=1",
+          }),
+          { TTL: 12 * 3600, urgency: "normal" },
+        );
+        sent++;
+      } catch (err) {
+        failed++;
+        console.error("[cron/notify] letter", (err as { statusCode?: number }).statusCode, (err as Error).message);
+      }
+    }
+    const { error: upErr } = await db
+      .from("letters")
+      .update({ notified_at: new Date().toISOString(), endpoint: null, p256dh: null, auth: null })
+      .eq("id", l.id);
+    if (upErr) throw upErr;
+  }
+  return { due: data?.length ?? 0, sent, failed, removed: removed ?? 0 };
 }

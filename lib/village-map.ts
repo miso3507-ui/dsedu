@@ -5,7 +5,7 @@ export const TILE = 32;
 export const COLS = 16;
 export const ROWS = 26;
 
-export type Tile = "grass" | "path" | "flower" | "tree" | "water" | "building" | "bench" | "hoop" | "goal" | "sign";
+export type Tile = "grass" | "path" | "flower" | "tree" | "water" | "building" | "bench" | "hoop" | "goal" | "sign" | "mailbox";
 export type Point = { x: number; y: number };
 
 export type BuildingSpot = {
@@ -48,6 +48,8 @@ export const SIGNS: { id: "hq" | "training"; at: Point }[] = [
   { id: "hq", at: { x: 9, y: 7 } },
 ];
 export const HOOP: Point = { x: 1, y: 18 };
+/** 우체통: My홈 가는 길 벤치 오른쪽 (지나갈 수 없다) */
+export const MAILBOX: Point = { x: 11, y: 16 };
 export const SOCCER_GOAL: Point[] = [
   { x: 7, y: 21 },
   { x: 7, y: 22 },
@@ -111,6 +113,7 @@ function buildGrid(): Tile[][] {
     set(b.door.x, b.door.y, "path");
   }
   for (const s of SIGNS) set(s.at.x, s.at.y, "sign");
+  set(MAILBOX.x, MAILBOX.y, "mailbox");
   return grid;
 }
 

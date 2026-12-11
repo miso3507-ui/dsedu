@@ -16,6 +16,7 @@ import { spotOf } from "@/lib/village-map";
 import type { VillageController } from "@/components/village/createGame";
 import ActivitySheet from "@/components/ActivitySheet";
 import { loadBook } from "@/lib/held-book";
+import LetterBox, { hasNewLetter } from "@/components/LetterBox";
 import { PARKING_URL, PLACE_INFO, type SignPlace } from "@/lib/parking";
 import styles from "./village.module.css";
 
@@ -30,6 +31,9 @@ export default function VillageClient() {
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [sign, setSign] = useState<SignPlace | null>(null);
   const closeSign = useCallback(() => setSign(null), []);
+  const [mailbox, setMailbox] = useState(false);
+  const closeMailbox = useCallback(() => setMailbox(false), []);
+  const refreshFlag = useCallback(() => gameRef.current?.setMailFlag(hasNewLetter()), []);
   const [intro, setIntro] = useState(false);
   const [going, setGoing] = useState<BuildingId | null>(null);
   // 같은 마을 사람들 (Realtime). 받은 말풍선은 지도 위 그 사람 머리 위에 띄운다
@@ -114,6 +118,7 @@ export default function VillageClient() {
             l.vote(ox.round, pick, nickname);
           },
           onSign: (id) => setSign(id),
+          onMailbox: () => setMailbox(true),
           onCat: async () => {
             const { cat: c, nickname } = catRef.current;
             if (!c.game || c.game.status !== "playing" || !nickname) return;
@@ -134,8 +139,11 @@ export default function VillageClient() {
             ),
         });
         gameRef.current.setHeldBook(loadBook()?.color ?? null);
+        gameRef.current.setMailFlag(hasNewLetter());
+        // 편지 도착 알림을 누르고 왔으면 우체통을 연다
+        if (params.get("letter")) setMailbox(true);
         setStatus("ready");
-        if (from || go) window.history.replaceState(null, "", "/village");
+        if (from || go || params.get("letter")) window.history.replaceState(null, "", "/village");
         if (isBuildingId(go)) {
           setGoing(go);
           gameRef.current.walkToBuilding(go);
@@ -238,6 +246,10 @@ export default function VillageClient() {
           </button>
         </div>
       </footer>
+
+      <ActivitySheet open={mailbox} title="📮 대신동 우체통" onClose={closeMailbox}>
+        <LetterBox onChange={refreshFlag} />
+      </ActivitySheet>
 
       <ActivitySheet open={sign !== null} title={`🏫 ${sign ? PLACE_INFO[sign].title : ""}`} onClose={closeSign}>
         {sign ? (

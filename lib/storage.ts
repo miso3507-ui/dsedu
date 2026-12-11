@@ -217,3 +217,22 @@ export function getOxPick(round: string): boolean | null {
 export function setOxPick(round: string, pick: boolean) {
   write(KEYS.oxPick, JSON.stringify({ round, pick }));
 }
+
+/** 우체통에 부친 편지 (편지 번호와 날짜만, 열어 본 편지는 내용도 기기에 남긴다) */
+export type MyLetter = { id: string; writtenOn: string; deliverOn: string; body?: string; opened?: boolean };
+const LETTERS_KEY = "dsd.letters";
+
+export function getMyLetters(): MyLetter[] {
+  try {
+    const v = JSON.parse(read(LETTERS_KEY) ?? "[]");
+    return Array.isArray(v)
+      ? v.filter((l) => l && typeof l.id === "string" && typeof l.deliverOn === "string" && typeof l.writtenOn === "string")
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveMyLetters(list: MyLetter[]) {
+  write(LETTERS_KEY, JSON.stringify(list));
+}
