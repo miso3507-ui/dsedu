@@ -5,6 +5,9 @@ import { formatMonthDay } from "@/lib/date";
 export const PARKING_URL = "https://tinyurl.com/edu-daishin";
 
 /** 회사 교보 전자도서관 (본사 5층 라이브러리에서 바로가기) */
+/** 사이버 연수원 (온라인 강의). My홈 책상 위 노트북에서 연다 */
+export const CYBER_URL = "https://learning.daishin.com";
+
 export const ELIBRARY_URL = "https://daishin.dkyobobook.co.kr/main.ink";
 
 const naverMap = (q: string) => `https://map.naver.com/p/search/${encodeURIComponent(q)}`;

@@ -30,6 +30,7 @@ export type RoomObject =
   | "library"
   | "libguide"
   | "cafeguide"
+  | "cyber"
   | "pizza"
   | "comics"
   | "music";
@@ -51,7 +52,7 @@ type Props = {
   label: string;
   children?: ReactNode;
   /** 카페 카운터·책장을 눌렀을 때 */
-  onOpen?: (obj: "cafe" | "library" | "libguide" | "cafeguide" | "pizza" | "comics" | "music") => void;
+  onOpen?: (obj: "cafe" | "library" | "libguide" | "cafeguide" | "cyber" | "pizza" | "comics" | "music") => void;
   /** 전축에서 노래가 나오는 중 (음표가 떠오른다) */
   music?: boolean;
   /** 캐릭터 말풍선 */
@@ -106,7 +107,7 @@ export default function RoomScene({ kind, label, children, onOpen, onSay, others
     const obj = objEl?.dataset.obj as RoomObject | undefined;
     const box = objEl?.getBoundingClientRect();
 
-    if (obj === "cafe" || obj === "library" || obj === "libguide" || obj === "cafeguide" || obj === "pizza" || obj === "comics" || obj === "music") {
+    if (obj === "cafe" || obj === "library" || obj === "libguide" || obj === "cafeguide" || obj === "cyber" || obj === "pizza" || obj === "comics" || obj === "music") {
       onOpen?.(obj);
       return;
     }
@@ -359,6 +360,7 @@ function floorItems(kind: RoomKind) {
           <div className={styles.rug} />
           <div className={styles.bed} data-obj="bed" />
           <div className={`${styles.desk} ${styles.homeDesk}`} data-obj="seat" />
+          <div className={styles.laptop} data-obj="cyber" aria-label="사이버 연수원 노트북" />
           <div className={`${styles.plant} ${styles.homePlant}`} data-obj="plant" />
         </>
       );

@@ -6,7 +6,7 @@ import Character from "@/components/Character";
 import CafeLibrary, { HeldIcon, type Held } from "@/components/CafeLibrary";
 import CourseCard from "@/components/CourseCard";
 import ParkingNote from "@/components/ParkingNote";
-import { ELIBRARY_URL } from "@/lib/parking";
+import { CYBER_URL, ELIBRARY_URL } from "@/lib/parking";
 import JoinBox from "@/components/JoinBox";
 import MusicBox from "@/components/MusicBox";
 import { stopMusic } from "@/lib/music";
@@ -109,6 +109,7 @@ function HomePlace({ me, courses }: { me: Me; courses: CoursesState }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const [joinedIds, setJoinedIds] = useState<string[]>([]);
   const [bubble, setBubble] = useBubble();
+  const [cyber, setCyber] = useState(false);
 
   const reloadJoined = useCallback(() => setJoinedIds(getJoinedCourseIds()), []);
   useEffect(() => {
@@ -126,7 +127,7 @@ function HomePlace({ me, courses }: { me: Me; courses: CoursesState }) {
   return (
     <main className={styles.main}>
       <TopBar title={BUILDING_NAMES.home} building="home" />
-      <RoomScene kind="home" label="My홈 방" onSay={setBubble}>
+      <RoomScene kind="home" label="My홈 방" onSay={setBubble} onOpen={(obj) => obj === "cyber" && setCyber(true)}>
         <Character nickname={me.nickname} avatar={me.avatar} bubble={bubble} size={48} />
       </RoomScene>
 
@@ -190,6 +191,15 @@ function HomePlace({ me, courses }: { me: Me; courses: CoursesState }) {
           ) : null}
         </div>
       </section>
+
+      <ActivitySheet open={cyber} title="💻 사이버 연수원" onClose={() => setCyber(false)}>
+        <div className={styles.libGuide}>
+          <p>온라인 강의는 사이버 연수원에서 들을 수 있어요.</p>
+          <a className={`btn ${styles.elib}`} href={CYBER_URL} target="_blank" rel="noopener noreferrer">
+            💻 사이버 연수원 바로가기 ↗
+          </a>
+        </div>
+      </ActivitySheet>
     </main>
   );
 }
@@ -384,7 +394,7 @@ function HallPlace({
         note={notes[`${building}-${current.floor}`]}
         kind={current.kind}
         label={`${name} ${current.floor}층 ${current.name}`}
-        onOpen={setSheet}
+        onOpen={(obj) => obj !== "cyber" && setSheet(obj)}
         onSay={setBubble}
         onPose={onPose}
         music={song !== null}
@@ -572,7 +582,7 @@ function ELibraryLink() {
 
 /** 방 아래 안내: 눌러서 쓰는 가구가 있는 방만 */
 const HINTS: Partial<Record<RoomKind, string>> = {
-  home: "침대, 책상, 화분을 눌러 보세요",
+  home: "침대, 책상, 노트북, 화분을 눌러 보세요",
   lodging: "반짝이는 침대를 누르면 누워요",
   comics: "의자, 책장, 피자 가게, 전축을 눌러 보세요",
   meeting: "반짝이는 책상을 누르면 앉아요",
