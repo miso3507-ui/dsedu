@@ -270,7 +270,16 @@
 
 /* 카페·라이브러리: 벽은 낮게, 바닥은 넓게 */
 .cafeBox {
-  --extra: clamp(30px, 8dvh, 80px);
+  --extra: clamp(40px, 10dvh, 90px);
+}
+/* 천장 몰딩: 벽 위가 잘려 보이지 않게. 위 16px은 층 버튼 줄에 가려서 그 아래부터 그린다 */
+.cafe .wall::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 28px;
+  background: #e2c49c;
+  border-bottom: 4px solid #d1ad7f;
 }
 .cafe .wall {
   bottom: 62%;
@@ -289,7 +298,7 @@
   left: 14px;
   bottom: -4px;
   width: 132px;
-  height: calc(var(--extra, 60px) + 48px);
+  height: calc(var(--extra, 60px) + 26px);
   border: 6px solid #8a6244;
   border-bottom-width: 10px;
   border-radius: 10px 10px 4px 4px;
@@ -303,7 +312,7 @@
 .libSign {
   position: absolute;
   left: 160px;
-  bottom: 14px;
+  bottom: 8px;
   padding: 4px 8px;
   border: 3px solid #8a6244;
   border-radius: 8px;
@@ -315,6 +324,12 @@
   white-space: nowrap;
   cursor: pointer;
   z-index: 1;
+}
+
+/* 카페 이용 방법 팻말: CAFE 간판 아래 */
+.cafeSign {
+  left: auto;
+  right: 24px;
 }
 
 .libSign::after {

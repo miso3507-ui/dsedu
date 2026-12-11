@@ -294,7 +294,7 @@ function HallPlace({
   const [floorNo, setFloorNo] = useState<number | null>(null);
   const [bubble, setBubble] = useBubble();
   const [held, setHeld] = useState<Held | null>(null);
-  const [sheet, setSheet] = useState<"cafe" | "library" | "libguide" | "pizza" | "comics" | "music" | null>(null);
+  const [sheet, setSheet] = useState<"cafe" | "library" | "libguide" | "cafeguide" | "pizza" | "comics" | "music" | null>(null);
   const closeSheet = useCallback(() => setSheet(null), []);
   const floors = FLOORS[building];
   const name = BUILDING_NAMES[building];
@@ -470,7 +470,9 @@ function HallPlace({
       <ActivitySheet
         open={sheet !== null}
         title={
-          sheet === "libguide"
+          sheet === "cafeguide"
+            ? "☕ 카페 이용 방법"
+            : sheet === "libguide"
             ? "📚 라이브러리 이용 방법"
             : sheet === "library"
             ? "The Library"
@@ -484,7 +486,9 @@ function HallPlace({
         }
         onClose={closeSheet}
       >
-        {sheet === "libguide" ? (
+        {sheet === "cafeguide" ? (
+          <CafeGuide />
+        ) : sheet === "libguide" ? (
           <LibraryGuide />
         ) : sheet === "music" ? (
           <MusicBox
@@ -522,6 +526,17 @@ function HallPlace({
         ) : null}
       </ActivitySheet>
     </main>
+  );
+}
+
+/** 본사 5층 카페 이용 방법 (CAFE 간판 아래 팻말). 내용은 담당자에게 받은 것만 쓴다 */
+function CafeGuide() {
+  return (
+    <div className={styles.libGuide}>
+      <p>
+        📱 <b>커피콘 App</b>을 통해 주문해 주세요.
+      </p>
+    </div>
   );
 }
 
