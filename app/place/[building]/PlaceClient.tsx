@@ -7,6 +7,7 @@ import CafeLibrary, { HeldIcon, type Held } from "@/components/CafeLibrary";
 import CourseCard from "@/components/CourseCard";
 import ParkingNote from "@/components/ParkingNote";
 import { CYBER_URL, ELIBRARY_URL } from "@/lib/parking";
+import { loadBook, saveBook } from "@/lib/held-book";
 import JoinBox from "@/components/JoinBox";
 import MusicBox from "@/components/MusicBox";
 import { stopMusic } from "@/lib/music";
@@ -569,26 +570,6 @@ function HallPlace({
       </ActivitySheet>
     </main>
   );
-}
-
-const BOOK_KEY = "dsd.heldBook";
-
-function loadBook(): Held | null {
-  try {
-    const v = JSON.parse(sessionStorage.getItem(BOOK_KEY) ?? "null");
-    return v && v.kind === "book" && typeof v.color === "string" ? { kind: "book", color: v.color } : null;
-  } catch {
-    return null;
-  }
-}
-
-function saveBook(held: Held | null) {
-  try {
-    if (held?.kind === "book") sessionStorage.setItem(BOOK_KEY, JSON.stringify(held));
-    else sessionStorage.removeItem(BOOK_KEY);
-  } catch {
-    /* 저장 못 해도 이 화면에서는 계속 들고 있다 */
-  }
 }
 
 /** 본사 5층 카페 이용 방법 (CAFE 간판 아래 팻말). 내용은 담당자에게 받은 것만 쓴다 */

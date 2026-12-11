@@ -15,6 +15,7 @@ import { REACTIONS, useSpace } from "@/lib/presence";
 import { spotOf } from "@/lib/village-map";
 import type { VillageController } from "@/components/village/createGame";
 import ActivitySheet from "@/components/ActivitySheet";
+import { loadBook } from "@/lib/held-book";
 import { PARKING_URL, PLACE_INFO, type SignPlace } from "@/lib/parking";
 import styles from "./village.module.css";
 
@@ -132,6 +133,7 @@ export default function VillageClient() {
                   : `/place/${id}`,
             ),
         });
+        gameRef.current.setHeldBook(loadBook()?.color ?? null);
         setStatus("ready");
         if (from || go) window.history.replaceState(null, "", "/village");
         if (isBuildingId(go)) {

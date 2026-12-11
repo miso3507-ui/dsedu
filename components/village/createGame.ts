@@ -89,6 +89,8 @@ export type VillageController = {
   followCrowd: () => void;
   /** 전광판: 마을을 옆으로 돌려 가로로 보기 */
   setLandscape: (on: boolean) => void;
+  /** 빌린 책을 손에 든 모습 (책 색, null이면 빈손) */
+  setHeldBook: (color: string | null) => void;
 };
 
 const STEP_MS = 150;
@@ -243,6 +245,24 @@ class VillageScene extends Phaser.Scene {
     nameBg.fillStyle(COLORS.bubble, 0.95);
     nameBg.fillRoundedRect(-name.width / 2 - 8, 13, name.width + 16, name.height + 2, 10);
     return this.add.container(x, y, [sprite, nameBg, name]).setDepth(y);
+  }
+
+  private bookIcon: Phaser.GameObjects.Graphics | null = null;
+
+  /** 빌린 책: 캐릭터 왼손에 작은 책을 그린다 */
+  setHeldBook(color: string | null) {
+    this.bookIcon?.destroy();
+    this.bookIcon = null;
+    if (!color) return;
+    const g = this.add.graphics();
+    g.fillStyle(Phaser.Display.Color.HexStringToColor(color).color, 1);
+    g.lineStyle(2, 0x4a3f35, 1);
+    g.fillRoundedRect(-19, -20, 10, 13, 2);
+    g.strokeRoundedRect(-19, -20, 10, 13, 2);
+    g.fillStyle(0xffffff, 1);
+    g.fillRect(-11, -18, 1.5, 9);
+    this.player.add(g);
+    this.bookIcon = g;
   }
 
   /** 전광판 돋보기 배율 (1 = 마을 전체가 꼭 맞음) */
@@ -1696,6 +1716,7 @@ export function createVillageGame(parent: HTMLElement, opts: VillageOptions): Vi
     greet: (text) => whenReady(() => scene.greet(text)),
     sitNearestBench: () => whenReady(() => scene.sitNearestBench()),
     swim: () => whenReady(() => scene.swim()),
+    setHeldBook: (color) => whenReady(() => scene.setHeldBook(color)),
     setPeers: (peers) => whenReady(() => scene.setPeers(peers)),
     sayPeer: (id, text) => whenReady(() => scene.sayPeer(id, text)),
     setEvents: (events) => whenReady(() => scene.setEvents(events)),
