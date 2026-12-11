@@ -42,8 +42,11 @@ export const BENCHES: Bench[] = [
  * 골대 칸은 지나갈 수 없다. 공은 칸이 아니라 픽셀로 움직인다.
  */
 export const PLAYGROUND = { x: 1, y: 17, w: 7, h: 7 };
-/** 연수원 문 옆 "오시는 길" 표지판 (지나갈 수 없다) */
-export const SIGN: Point = { x: 4, y: 15 };
+/** 건물 문 옆 "오시는 길" 표지판 (지나갈 수 없다) */
+export const SIGNS: { id: "hq" | "training"; at: Point }[] = [
+  { id: "training", at: { x: 4, y: 15 } },
+  { id: "hq", at: { x: 9, y: 7 } },
+];
 export const HOOP: Point = { x: 1, y: 18 };
 export const SOCCER_GOAL: Point[] = [
   { x: 7, y: 21 },
@@ -107,7 +110,7 @@ function buildGrid(): Tile[][] {
     for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) set(x, y, "building");
     set(b.door.x, b.door.y, "path");
   }
-  set(SIGN.x, SIGN.y, "sign");
+  for (const s of SIGNS) set(s.at.x, s.at.y, "sign");
   return grid;
 }
 

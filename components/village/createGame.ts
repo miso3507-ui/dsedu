@@ -12,7 +12,7 @@ import {
   COLS,
   GRID,
   HOOP,
-  SIGN,
+  SIGNS,
   PLAYGROUND,
   POND,
   POND_SWIM,
@@ -42,8 +42,8 @@ export type VillageOptions = {
   onShout?: (text: string) => void;
   /** 숨은 고양이에게 닿았을 때 */
   onCat?: () => void;
-  /** 연수원 입구 "오시는 길" 표지판을 눌렀을 때 */
-  onSign?: () => void;
+  /** 건물 입구 "오시는 길" 표지판을 눌렀을 때 */
+  onSign?: (id: "hq" | "training") => void;
   /** OX 퀴즈 중 공터 O·X 쪽에 멈춰 섰을 때 */
   onOxZone?: (pick: boolean) => void;
   /** 전광판: 내 캐릭터 없이 마을 전체를 한 화면에 보여 주고, 눌러도 아무 일도 없다 */
@@ -447,9 +447,12 @@ class VillageScene extends Phaser.Scene {
   }
 
   /** 벤치: 등받이는 캐릭터 뒤, 앉는 판 앞면은 캐릭터 앞에 그려서 앉은 것처럼 보이게 한다 */
-  /** 연수원 문 옆 나무 표지판: "오시는 길" */
+  /** 건물 문 옆 나무 표지판: "오시는 길" */
   private drawSign() {
-    const { x: cx, y: cy } = center(SIGN);
+    for (const s of SIGNS) this.drawOneSign(center(s.at));
+  }
+
+  private drawOneSign({ x: cx, y: cy }: { x: number; y: number }) {
     const g = this.add.graphics().setDepth(cy);
     g.fillStyle(0x000000, 0.12);
     g.fillEllipse(cx, cy + 13, 22, 6);
@@ -1352,10 +1355,13 @@ class VillageScene extends Phaser.Scene {
       this.pendingFloor = banner.floor;
       return;
     }
-    // 연수원 입구 표지판: 오시는 길 창을 연다
-    const sc = center(SIGN);
-    if (Math.abs(wx - sc.x) <= 22 && wy >= sc.y - 22 && wy <= sc.y + 16) {
-      this.opts.onSign?.();
+    // 건물 입구 표지판: 오시는 길 창을 연다
+    const sign = SIGNS.find((s) => {
+      const sc = center(s.at);
+      return Math.abs(wx - sc.x) <= 22 && wy >= sc.y - 22 && wy <= sc.y + 16;
+    });
+    if (sign) {
+      this.opts.onSign?.(sign.id);
       return;
     }
     // 공터: 축구공을 누르면 가서 차고, 농구공을 누르면 주우러 가고, 골대를 누르면 던진다
