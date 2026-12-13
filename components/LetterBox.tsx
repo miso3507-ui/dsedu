@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { kstDateKey } from "@/lib/date";
-import { daysBetween, LETTER_CHOICES, LETTER_MAX, letterDate } from "@/lib/letters";
+import { addDaysKey, daysBetween, isLetterDate, LETTER_CHOICES, LETTER_MAX, LETTER_MAX_DAYS, letterDate } from "@/lib/letters";
 import { pushSupported, requestPushSubscription } from "@/lib/push-client";
 import { getMyLetters, saveMyLetters, type MyLetter } from "@/lib/storage";
 import styles from "./LetterBox.module.css";
@@ -106,12 +106,16 @@ export default function LetterBox({ onChange }: { onChange: () => void }) {
 
 function WriteLetter({ onBack, onSent }: { onBack: (() => void) | null; onSent: (l: MyLetter) => void }) {
   const [text, setText] = useState("");
-  const [days, setDays] = useState<number>(LETTER_CHOICES[0].days);
+  // 받을 날: 며칠 뒤(숫자) 또는 날짜 지정("date")
+  const [days, setDays] = useState<number | "date">(LETTER_CHOICES[0].days);
+  const today = kstDateKey(new Date());
+  const [date, setDate] = useState("");
+  const dateOk = days !== "date" || isLetterDate(date, today);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const send = async () => {
-    if (!text.trim() || busy) return;
+    if (!text.trim() || busy || !dateOk) return;
     setBusy(true);
     setError(null);
     // 도착 알림을 받을 주소 (허용하지 않으면 알림 없이 우체통에서만 열어 본다)
@@ -128,7 +132,9 @@ function WriteLetter({ onBack, onSent }: { onBack: (() => void) | null; onSent: 
       const res = await fetch("/api/letters", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ body: text.trim(), days, subscription }),
+        body: JSON.stringify(
+          days === "date" ? { body: text.trim(), date, subscription } : { body: text.trim(), days, subscription },
+        ),
       });
       const data = await res.json().catch(() => null);
       if (!res.ok || !data?.id) throw new Error("send");
@@ -165,10 +171,31 @@ function WriteLetter({ onBack, onSent }: { onBack: (() => void) | null; onSent: 
             {c.label}
           </button>
         ))}
+        <button
+          type="button"
+          className={days === "date" ? styles.choiceOn : styles.choice}
+          onClick={() => setDays("date")}
+        >
+          날짜 지정
+        </button>
       </div>
+      {days === "date" ? (
+        <label className={styles.dateRow}>
+          📅 받을 날
+          <input
+            type="date"
+            className={styles.dateInput}
+            value={date}
+            min={addDaysKey(today, 1)}
+            max={addDaysKey(today, LETTER_MAX_DAYS)}
+            onChange={(e) => setDate(e.target.value)}
+          />
+        </label>
+      ) : null}
+      {days === "date" && date && !dateOk ? <p className={styles.error}>내일부터 2년 뒤까지 고를 수 있어요</p> : null}
       <p className={styles.note}>실명·연락처는 적지 말아 주세요. 편지는 이 기기에서만 열 수 있어요.</p>
       {error ? <p className={styles.error}>{error}</p> : null}
-      <button type="button" className="btn" disabled={!text.trim() || busy} onClick={send}>
+      <button type="button" className="btn" disabled={!text.trim() || busy || !dateOk || (days === "date" && !date)} onClick={send}>
         {busy ? "부치는 중이에요…" : "📮 우체통에 넣기"}
       </button>
       {onBack ? (

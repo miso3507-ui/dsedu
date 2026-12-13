@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { kstDateKey } from "@/lib/date";
-import { addDaysKey, isLetterDays, LETTER_MAX } from "@/lib/letters";
+import { addDaysKey, isLetterDate, isLetterDays, LETTER_MAX } from "@/lib/letters";
 import { getServerSupabase } from "@/lib/supabase/server";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -9,6 +9,7 @@ const isText = (v: unknown, max: number): v is string => typeof v === "string" &
 type Body = {
   body?: unknown;
   days?: unknown;
+  date?: unknown;
   subscription?: { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } } | null;
 };
 
@@ -18,7 +19,6 @@ export async function POST(req: Request) {
     const b = (await req.json().catch(() => null)) as Body | null;
     const text = typeof b?.body === "string" ? b.body.trim() : "";
     if (!text || text.length > LETTER_MAX) return NextResponse.json({ error: "bad_body" }, { status: 400 });
-    if (!isLetterDays(b?.days)) return NextResponse.json({ error: "bad_days" }, { status: 400 });
 
     const sub = b?.subscription;
     const endpoint = sub?.endpoint;
@@ -29,8 +29,12 @@ export async function POST(req: Request) {
         ? { endpoint, p256dh, auth }
         : { endpoint: null, p256dh: null, auth: null };
 
+    // 받을 날: 1달·6개월·1년 뒤 중 하나, 또는 날짜 지정 (내일~2년 뒤)
     const writtenOn = kstDateKey(new Date());
-    const deliverOn = addDaysKey(writtenOn, b!.days as number);
+    let deliverOn: string;
+    if (isLetterDays(b?.days)) deliverOn = addDaysKey(writtenOn, b.days);
+    else if (isLetterDate(b?.date, writtenOn)) deliverOn = b.date;
+    else return NextResponse.json({ error: "bad_date" }, { status: 400 });
     const { data, error } = await getServerSupabase()
       .from("letters")
       .insert({ body: text, written_on: writtenOn, deliver_on: deliverOn, ...push })

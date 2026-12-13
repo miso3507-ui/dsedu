@@ -93,6 +93,25 @@
   color: #fff;
 }
 
+.dateRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 16px;
+}
+
+.dateInput {
+  flex: 1;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 2px solid #e8d7b8;
+  border-radius: 999px;
+  background: #fff9ec;
+  color: #4a3f35;
+  font: inherit;
+  font-size: 16px;
+}
+
 .item {
   display: flex;
   align-items: center;
