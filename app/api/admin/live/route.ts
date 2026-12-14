@@ -126,6 +126,12 @@ export async function POST(req: Request) {
             ox_game_status: "playing",
             ox_game_total: total,
             ox_game_started_at: new Date().toISOString(),
+            // 지난 게임의 마지막 문제가 새 게임에 남아 보이지 않게 내린다
+            ox_round: null,
+            ox_question: null,
+            ox_status: null,
+            ox_answer: null,
+            ox_started_at: null,
           });
         } catch (err) {
           console.error("[api/admin/live game_start]", err);

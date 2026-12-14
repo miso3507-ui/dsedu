@@ -1553,6 +1553,23 @@ class VillageScene extends Phaser.Scene {
       this.opts.onMailbox?.();
       return;
     }
+    // OX 퀴즈 중에는 공터 O·X 쪽 어디를 눌러도 (팻말·골대·공 위라도) 그쪽으로 가서 답한다
+    if (this.ox?.open && !this.opts.viewer) {
+      const side = ([true, false] as const).find((pick) => {
+        const a = oxArea(pick);
+        return wx >= a.x && wx < a.x + a.w && wy >= a.y - TILE && wy < a.y + a.h;
+      });
+      if (side !== undefined) {
+        this.dropBasket();
+        if (oxPickAt(tile) === side && isWalkable(tile)) {
+          this.standUp();
+          this.pendingSit = null;
+          this.pendingTarget = null;
+          this.walkTo(tile);
+        } else this.walkToOx(side);
+        return;
+      }
+    }
     // 공터: 축구공을 누르면 가서 차고, 농구공을 누르면 주우러 가고, 골대를 누르면 던진다
     if (!this.ballBusy && near(this.soccer, wx, wy)) {
       this.standUp();

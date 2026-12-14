@@ -518,7 +518,10 @@ function QuizQueue({
               </li>
             ))}
           </ol>
-          <p className={styles.meta}>정답 칸(진하게 보이는 쪽)을 골라 두세요. 적은 문제는 이 기기에 남아요</p>
+          <p className={styles.meta}>
+            정답 칸(진하게 보이는 쪽)을 골라 두세요. 적은 문제는 <b>이 기기의 이 브라우저에만</b> 남아요. 다른 기기에서
+            적었다면 그 기기에서 게임을 시작해 주세요
+          </p>
           {autoPick}
           <div className={styles.liveButtons}>
             <button
@@ -844,7 +847,7 @@ function LiveHelper({ onLoggedOut }: { onLoggedOut: () => void }) {
         onGame={() =>
           act(
             { action: "game_start", total: quiz.length },
-            `${quiz.length}문제로 OX 게임을 시작할까요? 정답을 공개한 문제마다 점수가 쌓여요`,
+            `이 ${quiz.length}문제로 OX 게임을 시작할까요?\n\n${quiz.map((x, i) => `${i + 1}. ${x.q} (${x.a ? "O" : "X"})`).join("\n")}\n\n정답을 공개한 문제마다 점수가 쌓여요`,
           ).then((ok) => {
             if (ok) saveQuiz(quiz, 0);
           })
