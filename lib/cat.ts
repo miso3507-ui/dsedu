@@ -6,8 +6,8 @@ import { COLS, GRID, PLAYGROUND, ROWS, TILE, isWalkable } from "@/lib/village-ma
 export const CAT_CHANNEL = "dsd-cat";
 export const CAT_EVENT = "game";
 export const HINT_MAX = 30;
-/** 찾은 사람을 보여 주는 시간 */
-export const WINNER_SHOW_MS = 10 * 60_000;
+/** 찾은 사람을 보여 주는 시간 (관리자가 [안내 내리기]로 더 일찍 내릴 수 있다) */
+export const WINNER_SHOW_MS = 3 * 60_000;
 /** 이보다 오래된 놀이는 끝난 것으로 본다 (담당자가 끝내기를 잊었을 때) */
 export const GAME_MAX_MS = 3 * 3_600_000;
 
@@ -58,7 +58,7 @@ export function randomCatSpot(place: string, rand: () => number = Math.random): 
   return { x: Math.round(14 + rand() * 72), y: Math.round(6 + rand() * 26) };
 }
 
-/** 화면에 띄울지: 끝냈거나 너무 오래된 놀이, 찾은 지 10분 지난 놀이는 숨긴다 */
+/** 화면에 띄울지: 끝냈거나 너무 오래된 놀이, 찾은 지 3분 지난 놀이는 숨긴다 */
 export function visibleGame(g: CatGame | null, now = Date.now()): CatGame | null {
   if (!g || g.status === "stopped") return null;
   if (g.status === "playing") return now - Date.parse(g.started_at) < GAME_MAX_MS ? g : null;

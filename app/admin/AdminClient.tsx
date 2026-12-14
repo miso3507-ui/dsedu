@@ -7,7 +7,7 @@ import type { CourseInput } from "@/lib/course-input";
 import { formatCourseWhen, kstDateKey, TZ } from "@/lib/date";
 import { BANNER_DEFAULT, BANNER_ROWS, BOARD_ROOMS, NOTE_MAX, type NoteRow, type RoomNotes } from "@/lib/room-notes";
 import { NOTICE_MAX } from "@/lib/course-notices";
-import { CAT_PLACES, HINT_MAX, catPlaceLabel, type CatGame } from "@/lib/cat";
+import { CAT_PLACES, HINT_MAX, WINNER_SHOW_MS, catPlaceLabel, type CatGame } from "@/lib/cat";
 import {
   ANSWER_MAX,
   BOARD_MAX,
@@ -1167,9 +1167,20 @@ function CatHunt({ onLoggedOut }: { onLoggedOut: () => void }) {
       ) : (
         <>
           {game?.status === "found" ? (
-            <p className={styles.meta}>
-              지난 판: <b>{game.winner}</b>님이 {catPlaceLabel(game.place)}에서 찾았어요 🎉
-            </p>
+            <>
+              <p className={styles.meta}>
+                지난 판: <b>{game.winner}</b>님이 {catPlaceLabel(game.place)}에서 찾았어요 🎉 · 이 안내는 찾은 뒤{" "}
+                {WINNER_SHOW_MS / 60_000}분 동안 모두의 화면 위에 보여요
+              </p>
+              <button
+                type="button"
+                className="btn btnLight btnSmall"
+                disabled={busy}
+                onClick={() => act({ action: "stop" }, "'고양이를 찾았어요' 안내를 모두의 화면에서 지금 내릴까요?")}
+              >
+                📢 안내 내리기
+              </button>
+            </>
           ) : null}
           <p className={styles.meta}>
             시작하면 마을·건물 안에 있는 모두의 화면 위에 알림 띠가 떠요. 처음 찾은 사람의 별명이 모두에게 보여요.
