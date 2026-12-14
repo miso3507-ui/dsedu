@@ -24,6 +24,10 @@ import GardenSheet from "@/components/GardenSheet";
 import { PARKING_URL, PLACE_INFO, type SignPlace } from "@/lib/parking";
 import styles from "./village.module.css";
 
+/** 입력 칸 위에 보이는 최근 대화 줄 수 */
+const CHAT_LINES = 2;
+type ChatLine = { key: number; who: string; text: string; mine: boolean };
+
 const GOING_TEXT: Record<BuildingId, string> = { home: "My홈으로", hq: "본사로", training: "연수원으로" };
 
 // ② 마을
@@ -45,8 +49,23 @@ export default function VillageClient() {
   const refreshFlag = useCallback(() => gameRef.current?.setMailFlag(hasNewLetter()), []);
   const [intro, setIntro] = useState(false);
   const [going, setGoing] = useState<BuildingId | null>(null);
+  // 말 기록: 입력 칸 위에 최근 두 줄. 저장하지 않고 이 화면에만 있다
+  const [chatLog, setChatLog] = useState<ChatLine[]>([]);
+  const chatKey = useRef(0);
+  const addLine = useCallback((who: string, text: string, mine: boolean) => {
+    chatKey.current += 1;
+    const line = { key: chatKey.current, who, text, mine };
+    setChatLog((l) => [...l, line].slice(-CHAT_LINES));
+  }, []);
+  const peerNames = useRef(new Map<string, string>());
   // 같은 마을 사람들 (Realtime). 받은 말풍선은 지도 위 그 사람 머리 위에 띄운다
-  const onPeerSay = useCallback((id: string, text: string) => gameRef.current?.sayPeer(id, text), []);
+  const onPeerSay = useCallback(
+    (id: string, text: string) => {
+      gameRef.current?.sayPeer(id, text);
+      addLine(peerNames.current.get(id) ?? "누군가", text, false);
+    },
+    [addLine],
+  );
   // 리액션: 보낸 사람 머리 위로 이모지가 떠오른다
   const onPeerReact = useCallback((emoji: string, id: string) => gameRef.current?.react(emoji, id), []);
   const { peers, update, say, react } = useSpace("village", me, onPeerSay, onPeerReact);
@@ -56,6 +75,9 @@ export default function VillageClient() {
     updateRef.current = update;
     sayRef.current = say;
   }, [update, say]);
+  useEffect(() => {
+    peerNames.current = new Map(peers.map((p) => [p.id, p.nickname]));
+  }, [peers]);
 
   useEffect(() => {
     gameRef.current?.setPeers(peers);
@@ -205,6 +227,7 @@ export default function VillageClient() {
   function talk(text: string) {
     gameRef.current?.greet(text);
     say(text);
+    if (me) addLine(me.nickname, text, true);
   }
 
   return (
@@ -247,6 +270,15 @@ export default function VillageClient() {
       </div>
 
       <footer className={styles.bottombar}>
+        {chatLog.length ? (
+          <ul className={styles.chatLog} aria-label="최근 대화" aria-live="polite">
+            {chatLog.map((l, i) => (
+              <li key={l.key} className={i < chatLog.length - 1 ? styles.chatOld : styles.chatNew}>
+                <b className={l.mine ? styles.chatMe : styles.chatWho}>{l.who}</b> {l.text}
+              </li>
+            ))}
+          </ul>
+        ) : null}
         <ChatBar onSend={talk} />
         <div className={styles.buttons}>
           <button type="button" className={`btn btnLight btnSmall ${styles.smallBtn}`} onClick={() => talk("안녕하세요!")}>

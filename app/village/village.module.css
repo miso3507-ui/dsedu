@@ -33,6 +33,52 @@
   gap: 10px;
 }
 
+/* 입력 칸 위 최근 대화 두 줄: 새 말이 아래에서 올라온다 */
+.chatLog {
+  list-style: none;
+  margin: 0 0 -2px;
+  padding: 0 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 16px;
+  line-height: 1.35;
+  color: var(--text);
+}
+
+.chatLog li {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.chatOld {
+  opacity: 0.55;
+}
+
+.chatNew {
+  animation: chatUp 0.25s ease-out;
+}
+
+.chatWho {
+  color: #3a7fc1;
+}
+
+.chatMe {
+  color: #3ba776;
+}
+
+@keyframes chatUp {
+  from {
+    transform: translateY(10px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
 .buttons {
   display: flex;
   align-items: center;
