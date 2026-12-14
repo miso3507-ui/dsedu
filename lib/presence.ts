@@ -82,12 +82,19 @@ type Listener = {
 };
 
 type Hub = {
+  name: string;
   ch: RealtimeChannel;
   listeners: Set<Listener>;
   online: boolean;
+  /** 마지막으로 연결돼 있던 때 (끊긴 채로 오래 있으면 채널을 새로 만든다) */
+  lastOnline: number;
+  rebuilding: boolean;
   tracked: PeerState | null;
   idleTimer: ReturnType<typeof setTimeout> | null;
 };
+
+/** 이만큼 넘게 연결이 안 되면 채널을 버리고 새로 만든다 */
+const STUCK_MS = 10000;
 
 /**
  * 공간마다 채널을 하나만 열어 두고 화면들이 거기에 붙었다 뗐다 한다. 채널은 닫지 않는다.
@@ -97,35 +104,94 @@ type Hub = {
  */
 const hubs = new Map<string, Hub>();
 
-function hubFor(name: string): Hub {
-  const found = hubs.get(name);
-  if (found) return found;
-  const ch = getBrowserSupabase().channel(name, {
+/**
+ * 채널을 만들어 hub에 건다. 서버가 채널을 닫으면(CLOSED) supabase-js는 다시 붙지 않아서
+ * 그 탭은 새로고침할 때까지 아무에게도 안 보였다. 그래서 닫히면 옛 채널을 다 치운 뒤 새로 만든다.
+ */
+function connect(hub: Hub) {
+  const ch = getBrowserSupabase().channel(hub.name, {
     config: { presence: { key: TAB_ID }, broadcast: { self: false } },
   });
-  const hub: Hub = { ch, listeners: new Set(), online: false, tracked: null, idleTimer: null };
-  hubs.set(name, hub);
+  hub.ch = ch;
   const each = (fn: (l: Listener) => void) => {
     for (const l of hub.listeners) fn(l);
   };
   ch.on("presence", { event: "sync" }, () => {
+    if (hub.ch !== ch) return;
     const state = ch.presenceState<PeerState>();
     each((l) => l.sync(state));
   })
-    .on("broadcast", { event: "move" }, ({ payload }) => each((l) => l.move(payload)))
-    .on("broadcast", { event: "bye" }, ({ payload }) => each((l) => l.bye(payload)))
-    .on("broadcast", { event: "say" }, ({ payload }) => each((l) => l.say(payload)))
-    .on("broadcast", { event: "react" }, ({ payload }) => each((l) => l.react?.(payload)))
+    .on("broadcast", { event: "move" }, ({ payload }) => hub.ch === ch && each((l) => l.move(payload)))
+    .on("broadcast", { event: "bye" }, ({ payload }) => hub.ch === ch && each((l) => l.bye(payload)))
+    .on("broadcast", { event: "say" }, ({ payload }) => hub.ch === ch && each((l) => l.say(payload)))
+    .on("broadcast", { event: "react" }, ({ payload }) => hub.ch === ch && each((l) => l.react?.(payload)))
     .subscribe((status) => {
+      if (hub.ch !== ch) return;
       if (status === "SUBSCRIBED") {
         hub.online = true;
+        hub.lastOnline = Date.now();
         // 다시 연결되면 내 자리를 다시 알린다
         if (hub.tracked) void ch.track(hub.tracked);
       } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+        if (hub.online) hub.lastOnline = Date.now();
         hub.online = false;
+        if (status === "CLOSED") void rebuild(hub);
       } else return;
       each((l) => l.status(hub.online));
     });
+}
+
+/** 옛 채널을 완전히 치운 뒤 같은 이름으로 새로 만든다 (같은 이름 채널이 겹치면 서로 지운다) */
+async function rebuild(hub: Hub) {
+  if (hub.rebuilding) return;
+  hub.rebuilding = true;
+  const old = hub.ch;
+  hub.online = false;
+  try {
+    await getBrowserSupabase().removeChannel(old);
+  } catch {
+    // 이미 닫힌 채널이면 그냥 넘어간다
+  }
+  hub.lastOnline = Date.now();
+  hub.rebuilding = false;
+  connect(hub);
+}
+
+/** 끊긴 채로 오래 있는 공간은 새로 연결한다. 화면이 다시 보일 때도 바로 확인한다 */
+function checkHubs() {
+  const now = Date.now();
+  for (const hub of hubs.values()) {
+    if (!hub.online && !hub.rebuilding && hub.listeners.size > 0 && now - hub.lastOnline > STUCK_MS) void rebuild(hub);
+  }
+}
+let watching = false;
+function watchHubs() {
+  if (watching || typeof window === "undefined") return;
+  watching = true;
+  setInterval(checkHubs, 5000);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "visible") return;
+    checkHubs();
+    // 화면을 껐다 켜면 내 자리를 다시 알린다 (서버가 그사이 나를 지웠을 수 있다)
+    for (const hub of hubs.values()) if (hub.online && hub.tracked) void hub.ch.track(hub.tracked);
+  });
+}
+
+function hubFor(name: string): Hub {
+  const found = hubs.get(name);
+  if (found) return found;
+  watchHubs();
+  const hub = {
+    name,
+    listeners: new Set(),
+    online: false,
+    lastOnline: Date.now(),
+    rebuilding: false,
+    tracked: null,
+    idleTimer: null,
+  } as unknown as Hub;
+  hubs.set(name, hub);
+  connect(hub);
   return hub;
 }
 
@@ -478,3 +544,4 @@ export function useWatch(
 
   return { peersBySpace, online };
 }
+
