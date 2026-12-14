@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { BOARD_DAYS, topicOf, type BoardPost } from "@/lib/board";
+import { BOARD_KEEP_TEXT, topicOf, type BoardPost } from "@/lib/board";
 import { BUILDING_NAMES, FLOORS } from "@/lib/buildings";
 import type { CourseInput } from "@/lib/course-input";
 import { formatCourseWhen, kstDateKey, TZ } from "@/lib/date";
@@ -1217,7 +1217,7 @@ function BoardAdmin({ onLoggedOut }: { onLoggedOut: () => void }) {
     <article className={`bubble ${styles.card}`}>
       <h2 className={styles.cardTitle}>📝 자유 게시판</h2>
       <p className={styles.meta}>
-        본사 앞 게시판에 붙은 쪽지예요. 이름 없이 올라와서 누가 썼는지는 알 수 없어요. {BOARD_DAYS}일이 지나면 저절로 지워져요.
+        본사 앞 게시판에 붙은 쪽지예요. 이름 없이 올라와서 누가 썼는지는 알 수 없어요. {BOARD_KEEP_TEXT}가 지나면 저절로 지워져요.
       </p>
       {posts === null && !msg ? <p className={styles.meta}>불러오고 있어요…</p> : null}
       {posts?.length === 0 ? <p className={styles.meta}>아직 쪽지가 없어요.</p> : null}

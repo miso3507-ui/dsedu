@@ -12,8 +12,10 @@ export const BOARD_MAX = 100;
 export const REPLY_MAX = 60;
 /** 쪽지 하나에 달 수 있는 답글 수 */
 export const REPLY_LIMIT = 30;
-/** 이 날수가 지난 쪽지는 지운다 */
-export const BOARD_DAYS = 30;
+/** 이 날수가 지난 쪽지는 안 보이고, 매일 아침 지운다 (점심 메뉴처럼 그날 이야기 위주) */
+export const BOARD_DAYS = 1;
+/** 화면에 쓰는 보관 기간 */
+export const BOARD_KEEP_TEXT = BOARD_DAYS === 1 ? "하루" : `${BOARD_DAYS}일`;
 
 export type BoardReply = { id: string; body: string; createdAt: string };
 export type BoardPost = {

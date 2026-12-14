@@ -1,5 +1,5 @@
 -- 대신동 자유 게시판 (본사 앞 코르크 게시판)
--- 익명: 이름·별명·연락처는 받지 않는다. 쪽지와 공감 수만 저장한다. 30일 지난 쪽지는 매일 아침 지운다.
+-- 익명: 이름·별명·연락처는 받지 않는다. 쪽지와 공감 수만 저장한다. 하루 지난 쪽지는 매일 아침 지운다 (lib/board.ts BOARD_DAYS).
 -- Supabase 대시보드 > SQL Editor에 통째로 붙여 넣고 Run. 여러 번 실행해도 결과는 같다.
 create table if not exists public.board_posts (
   id         uuid primary key default gen_random_uuid(),

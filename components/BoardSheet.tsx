@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
   agoText,
-  BOARD_DAYS,
+  BOARD_KEEP_TEXT,
   BOARD_MAX,
   BOARD_TOPICS,
   REPLY_MAX,
@@ -257,7 +257,7 @@ export default function BoardSheet() {
         </div>
         {error ? <p className={styles.error}>{error}</p> : null}
         <p className={styles.hint}>
-          이름 없이 올라가요. 실명·연락처는 적지 말아 주세요. 쪽지는 {BOARD_DAYS}일 뒤에 사라져요.
+          이름 없이 올라가요. 실명·연락처는 적지 말아 주세요. 쪽지는 {BOARD_KEEP_TEXT} 뒤에 사라져요.
         </p>
       </form>
     </div>
