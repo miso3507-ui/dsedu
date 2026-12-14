@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { BOARD_KEEP_TEXT, type BoardPost } from "@/lib/board";
 import { BUILDING_NAMES, FLOORS } from "@/lib/buildings";
 import type { CourseInput } from "@/lib/course-input";
@@ -342,6 +342,9 @@ function NoticeBox({ courseId, title, onLoggedOut }: { courseId: string; title: 
 type QuizItem = { q: string; a: boolean };
 const QUIZ_KEY = "dsd.admin.oxList";
 const QUIZ_AUTO_KEY = "dsd.admin.oxAuto";
+const QUIZ_AUTONEXT_KEY = "dsd.admin.oxAutoNext";
+/** 정답을 보여 준 뒤 다음 문제를 내기까지 (초) */
+const NEXT_GAP_SECS = 6;
 
 /**
  * OX 게임: 몇 문제 낼지 정하면 그 수만큼 빈칸이 생기고, 문제와 정답을 한꺼번에 적어 둔다.
@@ -359,6 +362,8 @@ function QuizQueue({
   onGame,
   auto,
   onAuto,
+  autoNext,
+  onAutoNext,
 }: {
   quiz: QuizItem[];
   next: number;
@@ -371,6 +376,8 @@ function QuizQueue({
   onGame: () => void;
   auto: number;
   onAuto: (n: number) => void;
+  autoNext: boolean;
+  onAutoNext: (on: boolean) => void;
 }) {
   const [now, setNow] = useState(0);
   useEffect(() => {
@@ -381,16 +388,23 @@ function QuizQueue({
   }, []);
   const left = ox?.status === "open" ? revealLeft(ox.revealAt, now) : null;
   const autoPick = (
-    <label className={styles.gameStart}>
-      ⏱ 정답 자동 공개
-      <select className={styles.input} value={auto} onChange={(e) => onAuto(Number(e.target.value))}>
-        {OX_AUTO_CHOICES.map((n) => (
-          <option key={n} value={n}>
-            {n ? `문제 내고 ${n}초 뒤` : "끄기 (직접 공개)"}
-          </option>
-        ))}
-      </select>
-    </label>
+    <>
+      <label className={styles.gameStart}>
+        ⏱ 정답 자동 공개
+        <select className={styles.input} value={auto} onChange={(e) => onAuto(Number(e.target.value))}>
+          {OX_AUTO_CHOICES.map((n) => (
+            <option key={n} value={n}>
+              {n ? `문제 내고 ${n}초 뒤` : "끄기 (직접 공개)"}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className={styles.gameStart}>
+        <input type="checkbox" checked={autoNext} onChange={(e) => onAutoNext(e.target.checked)} />
+        ⏭ 정답 보여 주고 {NEXT_GAP_SECS}초 뒤 다음 문제 자동으로 (마지막 문제 뒤에는 결과 발표)
+      </label>
+      {autoNext ? <p className={styles.meta}>자동으로 넘기려면 이 관리자 화면을 켜 둔 채로 두세요.</p> : null}
+    </>
   );
   const playing = game?.status === "playing";
   const count = quiz.length;
@@ -545,7 +559,8 @@ function LiveHelper({ onLoggedOut }: { onLoggedOut: () => void }) {
   // 미리 넣어 둔 OX 문제 (이 기기에만 저장) · 다음에 낼 번호
   const [quiz, setQuiz] = useState<QuizItem[]>([]);
   const [quizNext, setQuizNext] = useState(0);
-  const [autoSecs, setAutoSecs] = useState(30);
+  const [autoSecs, setAutoSecs] = useState(20);
+  const [autoNext, setAutoNext] = useState(true);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [now, setNow] = useState(0);
@@ -580,8 +595,9 @@ function LiveHelper({ onLoggedOut }: { onLoggedOut: () => void }) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setQuiz(list);
       setQuizNext(typeof saved?.next === "number" ? saved.next : 0);
-      const a = Number(localStorage.getItem(QUIZ_AUTO_KEY) ?? "30");
+      const a = Number(localStorage.getItem(QUIZ_AUTO_KEY) ?? "20");
       if ((OX_AUTO_CHOICES as readonly number[]).includes(a)) setAutoSecs(a);
+      setAutoNext(localStorage.getItem(QUIZ_AUTONEXT_KEY) !== "0");
     } catch {
       // 처음이거나 망가진 값
     }
@@ -608,6 +624,39 @@ function LiveHelper({ onLoggedOut }: { onLoggedOut: () => void }) {
       clearInterval(tick);
     };
   }, [load]);
+
+  async function sendQuiz(i: number) {
+    const body = autoSecs
+      ? { action: "ox_start", question: quiz[i].q, answer: quiz[i].a, seconds: autoSecs }
+      : { action: "ox_start", question: quiz[i].q };
+    if (await act(body)) saveQuiz(quiz, i + 1);
+  }
+
+  // 자동 진행: 게임 중 정답이 공개되면 잠깐 보여 주고 다음 문제를 낸다. 마지막 문제 뒤에는 결과 발표
+  const autoRef = useRef<{ send: (i: number) => void; end: () => void }>({ send: () => {}, end: () => {} });
+  useEffect(() => {
+    autoRef.current = {
+      send: (i) => void sendQuiz(i),
+      end: () => void act({ action: "game_end" }),
+    };
+  });
+  const oxNow = view?.ox ?? null;
+  const gameNow = view?.game ?? null;
+  const lastSent = quizNext > 0 ? quiz[quizNext - 1] : undefined;
+  const readyForNext =
+    autoNext &&
+    gameNow?.status === "playing" &&
+    oxNow?.status === "revealed" &&
+    !!lastSent &&
+    oxNow.question === lastSent.q;
+  useEffect(() => {
+    if (!readyForNext) return;
+    const t = setTimeout(() => {
+      if (quizNext < quiz.length) autoRef.current.send(quizNext);
+      else autoRef.current.end();
+    }, NEXT_GAP_SECS * 1000);
+    return () => clearTimeout(t);
+  }, [readyForNext, quizNext, quiz.length]);
 
   async function act(body: object, confirmText?: string) {
     if (confirmText && !window.confirm(confirmText)) return false;
@@ -781,12 +830,16 @@ function LiveHelper({ onLoggedOut }: { onLoggedOut: () => void }) {
             // 이번 화면에서만
           }
         }}
-        onSend={async (i) => {
-          const body = autoSecs
-            ? { action: "ox_start", question: quiz[i].q, answer: quiz[i].a, seconds: autoSecs }
-            : { action: "ox_start", question: quiz[i].q };
-          if (await act(body)) saveQuiz(quiz, i + 1);
+        autoNext={autoNext}
+        onAutoNext={(on) => {
+          setAutoNext(on);
+          try {
+            localStorage.setItem(QUIZ_AUTONEXT_KEY, on ? "1" : "0");
+          } catch {
+            // 이번 화면에서만
+          }
         }}
+        onSend={sendQuiz}
         onReveal={(a) => act({ action: "ox_reveal", answer: a })}
         onGame={() =>
           act(
