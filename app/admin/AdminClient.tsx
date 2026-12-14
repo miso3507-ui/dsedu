@@ -758,7 +758,7 @@ function LiveHelper({ onLoggedOut }: { onLoggedOut: () => void }) {
               type="button"
               className="btn btnLight btnSmall"
               disabled={busy}
-              onClick={() => act({ action: "game_close" }, "게임을 닫을까요? 화면에서 점수와 결과가 사라져요")}
+              onClick={() => act({ action: "game_close" }, "게임을 닫을까요? 화면에서 점수·결과와 마지막 문제가 사라져요")}
             >
               게임 닫기
             </button>

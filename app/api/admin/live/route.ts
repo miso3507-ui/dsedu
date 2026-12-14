@@ -141,11 +141,17 @@ export async function POST(req: Request) {
       }
       case "game_close":
         try {
+          // 게임을 닫으면 마지막 문제도 같이 내린다 (안 내리면 정답 화면이 계속 떠 있었다)
           await writeLive({
             ox_game: null,
             ox_game_status: null,
             ox_game_total: null,
             ox_game_started_at: null,
+            ox_round: null,
+            ox_question: null,
+            ox_status: null,
+            ox_answer: null,
+            ox_started_at: null,
           });
         } catch (err) {
           console.error("[api/admin/live game_close]", err);
