@@ -1,0 +1,77 @@
+.rule {
+  margin: -4px 0 10px;
+  font-size: 16px;
+  color: #c4472c;
+}
+
+.empty {
+  margin: 0;
+  font-size: 17px;
+  color: #8a7e72;
+}
+
+.wall {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 10px;
+}
+
+.note {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  color: #4a3f35;
+  box-shadow: 0 2px 0 rgba(74, 63, 53, 0.12);
+}
+
+.note:nth-child(odd) {
+  transform: rotate(-0.8deg);
+}
+
+.note:nth-child(even) {
+  transform: rotate(0.8deg);
+}
+
+.body {
+  font-size: 20px;
+  line-height: 1.4;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.reply {
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.65);
+  font-size: 16px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  font-size: 15px;
+  opacity: 0.65;
+}
+
+/* 전광판에서 크게 보기 */
+.big {
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+}
+
+.big .body {
+  font-size: 26px;
+}
+
+.big .reply {
+  font-size: 20px;
+}
+
+.big .meta {
+  font-size: 17px;
+}

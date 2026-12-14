@@ -321,3 +321,25 @@
 .bigMap .rooms {
   display: none;
 }
+
+/* 마을 자리에 자유 게시판 크게 */
+.wallBig {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  padding: 72px 28px 28px;
+  overflow: auto;
+  background: #c99a62;
+  border: 10px solid #8a5a33;
+  border-radius: 28px;
+}
+
+.wallTitle {
+  margin: 0 0 8px;
+  font-size: 32px;
+  color: #fff9ec;
+}
+
+.wallBig p {
+  color: #fff9ec;
+}

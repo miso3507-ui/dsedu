@@ -9,6 +9,7 @@ import { useCourses } from "@/components/useCourses";
 import { todayEvents } from "@/lib/village-events";
 import CatBanner from "@/components/CatBanner";
 import LiveBoard from "@/components/LiveBoard";
+import BoardWall from "@/components/BoardWall";
 import { useLive } from "@/lib/useLive";
 import { useCatGame } from "@/lib/useCatGame";
 import type { Reaction } from "@/lib/presence";
@@ -45,6 +46,8 @@ export default function BoardClient() {
   const courses = useCourses();
   // 가로로 보기: 세로로 긴 마을을 옆으로 돌려 넓은 화면에 꽉 차게
   const [landscape, setLandscape] = useState(false);
+  /** 마을 자리에 자유 게시판을 크게 보여 준다 */
+  const [wallBig, setWallBig] = useState(false);
   useEffect(() => {
     gameRef.current?.setLandscape(landscape);
   }, [landscape, mapStatus]);
@@ -193,15 +196,27 @@ export default function BoardClient() {
 
       <div className={styles.body}>
         <section className={styles.mapCard} aria-label="마을">
-          <div className={styles.mapTitle}>
-            마을 <span>{village.length}명</span>
-          </div>
+          {wallBig ? null : (
+            <div className={styles.mapTitle}>
+              마을 <span>{village.length}명</span>
+            </div>
+          )}
           <div ref={hostRef} className={styles.map} />
           <div className={styles.zoom}>
-            <button type="button" className={styles.zoomMain} onClick={() => setLandscape((v) => !v)}>
-              {landscape ? "세로로 보기" : "가로로 보기"}
+            <button type="button" onClick={() => setWallBig((v) => !v)}>
+              {wallBig ? "🏘️ 마을 보기" : "📝 게시판 크게"}
             </button>
+            {wallBig ? null : (
+              <button type="button" className={styles.zoomMain} onClick={() => setLandscape((v) => !v)}>
+                {landscape ? "세로로 보기" : "가로로 보기"}
+              </button>
+            )}
           </div>
+          {wallBig ? (
+            <div className={styles.wallBig}>
+              <BoardWall title={styles.wallTitle} big />
+            </div>
+          ) : null}
           {mapStatus === "loading" ? <div className={styles.overlay}>마을을 불러오고 있어요…</div> : null}
           {mapStatus === "error" ? (
             <div className={styles.overlay}>
@@ -214,6 +229,11 @@ export default function BoardClient() {
         </section>
 
         <div className={styles.rooms}>
+          {wallBig ? null : (
+            <section className={styles.card}>
+              <BoardWall title={styles.cardTitle} />
+            </section>
+          )}
           {HALLS.flatMap((b) => FLOORS[b].map((f) => ({ b, f, space: `${b}-${f.floor}` })))
             // 사람이 많은 층이 위로 (같으면 원래 순서)
             .sort((x, y) => (peersBySpace[y.space]?.length ?? 0) - (peersBySpace[x.space]?.length ?? 0))
