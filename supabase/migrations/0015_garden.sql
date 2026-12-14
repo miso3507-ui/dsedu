@@ -1,4 +1,4 @@
--- 모두의 화분 (My홈 문 앞): 모두가 준 물 수를 한 줄에 모은다. 물 10번마다 꽃 한 송이 (lib/garden.ts)
+-- 모두의 화분 (연수원 앞 큰길 옆): 모두가 준 물 수를 한 줄에 모은다. 물 10번마다 꽃 한 송이 (lib/garden.ts)
 -- 익명: 기기마다 만든 무작위 번호(voter)와 날짜만 저장해서 한 사람이 하루 한 번만 주게 한다. 이틀 지난 기록은 매일 아침 지운다.
 -- Supabase 대시보드 > SQL Editor에 통째로 붙여 넣고 Run. 여러 번 실행해도 결과는 같다.
 create table if not exists public.garden (

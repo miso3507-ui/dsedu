@@ -52,8 +52,8 @@ export const HOOP: Point = { x: 1, y: 18 };
 export const MAILBOX: Point = { x: 11, y: 16 };
 /** 자유 게시판: 본사 앞 왼쪽 길가 잔디, 가로 2칸 (지나갈 수 없다) */
 export const NOTICE_BOARD: Point = { x: 5, y: 8 };
-/** 모두의 화분: My홈 문 오른쪽 잔디 (지나갈 수 없다) */
-export const GARDEN_POT: Point = { x: 13, y: 22 };
+/** 모두의 화분: 연수원 "오시는 길" 팻말 오른쪽, 큰길 바로 왼쪽 잔디 (지나갈 수 없다) */
+export const GARDEN_POT: Point = { x: 7, y: 15 };
 /** 마을 입구: 아래쪽 길(8~12칸) 가운데에서 맨 아래 나무 줄을 비우고 아치 플래카드를 세운다. 축구장(1~7칸)과 겹치지 않는다 */
 export const ENTRANCE: Point = { x: 10, y: ROWS - 1 };
 export const SOCCER_GOAL: Point[] = [
