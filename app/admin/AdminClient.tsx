@@ -831,7 +831,7 @@ function LiveHelper({ onLoggedOut }: { onLoggedOut: () => void }) {
               disabled={busy}
               onClick={() => act({ action: "ox_stop" })}
             >
-              {ox.status === "open" ? "문제 내리기" : "다음 문제 준비"}
+              {ox.status === "open" || quizNext >= quiz.length ? "문제 내리기" : "다음 문제 준비"}
             </button>
           </div>
         </>
