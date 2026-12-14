@@ -158,6 +158,23 @@ export default function AdminClient() {
           >
             새 교육 추가
           </button>
+          <nav className={styles.jumps} aria-label="바로 가기">
+            {[
+              ["admin-board", "📝 게시판 쪽지"],
+              ["admin-banner", "🚩 플래카드"],
+              ["admin-notes", "칠판 한마디"],
+              ["admin-live", "강의 도우미"],
+            ].map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                className={styles.jump}
+                onClick={() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" })}
+              >
+                {label}
+              </button>
+            ))}
+          </nav>
           {courses.length === 0 ? <p className={styles.center}>아직 넣은 교육이 없어요</p> : null}
           {courses.map((c) => (
             <article key={c.id} className={`bubble ${styles.card}`}>
@@ -185,10 +202,15 @@ export default function AdminClient() {
               )}
             </article>
           ))}
-          <LiveHelper onLoggedOut={() => setView({ name: "login" })} />
+          <div id="admin-live" className={styles.anchor}>
+            <LiveHelper onLoggedOut={() => setView({ name: "login" })} />
+          </div>
           <CatHunt onLoggedOut={() => setView({ name: "login" })} />
           <TestPush onLoggedOut={() => setView({ name: "login" })} />
-          <BoardAdmin onLoggedOut={() => setView({ name: "login" })} />
+          <div id="admin-board" className={styles.anchor}>
+            <BoardAdmin onLoggedOut={() => setView({ name: "login" })} />
+          </div>
+          <div id="admin-banner" className={styles.anchor}>
           <NotesCard
             title="🚩 마을 입구 플래카드"
             meta={`마을 아래쪽 입구 아치에 보여요. 큰 글씨를 비우면 "${BANNER_DEFAULT}"이 보여요.`}
@@ -196,6 +218,8 @@ export default function AdminClient() {
             done={["플래카드를 바꿨어요", "지웠어요"]}
             onLoggedOut={() => setView({ name: "login" })}
           />
+          </div>
+          <div id="admin-notes" className={styles.anchor}>
           <NotesCard
             title="칠판 한마디"
             meta={`회의실·교육장·강당 칠판에 보여요. 비우고 저장하면 지워져요. (${NOTE_MAX}자까지)`}
@@ -203,6 +227,7 @@ export default function AdminClient() {
             done={["칠판에 썼어요", "칠판을 지웠어요"]}
             onLoggedOut={() => setView({ name: "login" })}
           />
+          </div>
         </section>
       ) : null}
 
@@ -1216,6 +1241,9 @@ function BoardAdmin({ onLoggedOut }: { onLoggedOut: () => void }) {
   return (
     <article className={`bubble ${styles.card}`}>
       <h2 className={styles.cardTitle}>📝 자유 게시판</h2>
+      <button type="button" className="btn btnSmall" onClick={load}>
+        새 쪽지 불러오기
+      </button>
       <p className={styles.meta}>
         본사 앞 게시판에 붙은 쪽지예요. 이름 없이 올라와서 누가 썼는지는 알 수 없어요. {BOARD_KEEP_TEXT}가 지나면 저절로 지워져요.
       </p>
