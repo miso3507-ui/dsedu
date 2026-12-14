@@ -5,23 +5,17 @@ import {
   agoText,
   BOARD_KEEP_TEXT,
   BOARD_MAX,
-  BOARD_TOPICS,
+  noteColors,
   REPLY_MAX,
-  topicOf,
   type BoardPost,
-  type BoardTopic,
 } from "@/lib/board";
 import { getBoardHearts, saveBoardHearts } from "@/lib/storage";
 import styles from "./BoardSheet.module.css";
-
-type Filter = BoardTopic | "all";
 
 /** 대신동 자유 게시판: 주제별 쪽지 보기, 쪽지 붙이기, 공감 */
 export default function BoardSheet() {
   const [posts, setPosts] = useState<BoardPost[] | null>(null);
   const [loadError, setLoadError] = useState(false);
-  const [filter, setFilter] = useState<Filter>("all");
-  const [topic, setTopic] = useState<BoardTopic>("free");
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -89,7 +83,7 @@ export default function BoardSheet() {
       const res = await fetch("/api/board", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ topic, body }),
+        body: JSON.stringify({ topic: "free", body }),
       });
       const data = await res.json().catch(() => null);
       if (!res.ok || !data?.post) {
@@ -97,7 +91,6 @@ export default function BoardSheet() {
       }
       setPosts((p) => [data.post, ...(p ?? [])]);
       setText("");
-      setFilter("all");
     } catch (err) {
       setError(err instanceof Error ? err.message : "붙이지 못했어요");
     } finally {
@@ -126,26 +119,19 @@ export default function BoardSheet() {
     }
   }
 
-  const shown = (posts ?? []).filter((p) => filter === "all" || p.topic === filter);
+  const shown = posts ?? [];
+  const colors = noteColors(shown.map((p) => p.id));
 
   return (
     <div className={styles.col}>
-      <div className={styles.chips} role="tablist" aria-label="주제">
-        {[{ id: "all" as const, label: "전체" }, ...BOARD_TOPICS].map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            role="tab"
-            aria-selected={filter === t.id}
-            className={filter === t.id ? styles.chipOn : styles.chip}
-            onClick={() => setFilter(t.id)}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-
       <div className={styles.list}>
+        <section className={styles.rules} aria-label="게시판 약속">
+          <p className={styles.rulesTitle}>📌 게시판 약속</p>
+          <p className={styles.rulesLine}>🙅 비방·욕설은 절대 안 돼요</p>
+          <p className={styles.rulesLine}>🤐 실명·연락처는 적지 말아 주세요</p>
+          <p className={styles.rulesLine}>🌙 쪽지는 {BOARD_KEEP_TEXT} 뒤에 사라져요</p>
+          <p className={styles.rulesSmall}>이름 없이 올라가지만, 약속을 어긴 쪽지는 관리자가 지워요.</p>
+        </section>
         {posts === null && !loadError ? <p className={styles.center}>쪽지를 불러오고 있어요…</p> : null}
         {loadError && posts === null ? (
           <p className={styles.center}>
@@ -157,17 +143,14 @@ export default function BoardSheet() {
         ) : null}
         {posts !== null && shown.length === 0 ? (
           <p className={styles.center}>
-            {filter === "all" ? "아직 쪽지가 없어요. 첫 쪽지를 붙여 보세요!" : `${topicOf(filter).label} 쪽지가 아직 없어요.`}
+            오늘 쪽지가 아직 없어요. 첫 쪽지를 붙여 보세요!
           </p>
         ) : null}
         {shown.map((p) => {
-          const t = topicOf(p.topic);
           const mine = hearts.includes(p.id);
           return (
-            <article key={p.id} className={styles.note} style={{ background: t.color }}>
-              <p className={styles.tag}>
-                {t.label} · {agoText(p.createdAt)}
-              </p>
+            <article key={p.id} className={styles.note} style={{ background: colors[p.id] }}>
+              <p className={styles.tag}>{agoText(p.createdAt)}</p>
               <p className={styles.body}>{p.body}</p>
               <div className={styles.actions}>
                 <button
@@ -225,26 +208,12 @@ export default function BoardSheet() {
       </div>
 
       <form className={styles.write} onSubmit={submit}>
-        <div className={styles.topics}>
-          {BOARD_TOPICS.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              className={topic === t.id ? styles.topicOn : styles.topic}
-              style={topic === t.id ? { background: t.color } : undefined}
-              aria-pressed={topic === t.id}
-              onClick={() => setTopic(t.id)}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
         <div className={styles.row}>
           <input
             className={styles.input}
             value={text}
             maxLength={BOARD_MAX}
-            placeholder="하고 싶은 말을 적어 보세요"
+            placeholder="점메추, 책 추천, 건의 무엇이든 좋아요"
             aria-label="쪽지 내용"
             onChange={(e) => {
               setText(e.target.value);
@@ -256,9 +225,6 @@ export default function BoardSheet() {
           </button>
         </div>
         {error ? <p className={styles.error}>{error}</p> : null}
-        <p className={styles.hint}>
-          이름 없이 올라가요. 실명·연락처는 적지 말아 주세요. 쪽지는 {BOARD_KEEP_TEXT} 뒤에 사라져요.
-        </p>
       </form>
     </div>
   );

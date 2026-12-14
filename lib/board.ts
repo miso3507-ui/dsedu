@@ -31,6 +31,28 @@ export function isBoardTopic(v: unknown): v is BoardTopic {
   return typeof v === "string" && BOARD_TOPICS.some((t) => t.id === v);
 }
 
+/** 쪽지 파스텔 색 */
+export const NOTE_COLORS = ["#FFE58A", "#BFE6F5", "#C9EBB5", "#F7C1D9", "#DCCBF5", "#FFD3B0"];
+
+/**
+ * 쪽지마다 색을 섞어 고른다. 쪽지 번호로 정해서 새 쪽지가 와도 색이 바뀌지 않고,
+ * 오래된 쪽지부터 차례로 보며 바로 옆 쪽지와 같은 색이면 다음 색으로 바꾼다.
+ * posts는 새것부터 오는 순서, 돌려주는 것은 id → 색
+ */
+export function noteColors(ids: string[]): Record<string, string> {
+  const out: Record<string, string> = {};
+  let prev = -1;
+  for (let i = ids.length - 1; i >= 0; i--) {
+    let h = 0;
+    for (const ch of ids[i]) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    let c = h % NOTE_COLORS.length;
+    if (c === prev) c = (c + 1 + (h % (NOTE_COLORS.length - 1))) % NOTE_COLORS.length;
+    out[ids[i]] = NOTE_COLORS[c];
+    prev = c;
+  }
+  return out;
+}
+
 export function topicOf(id: BoardTopic) {
   return BOARD_TOPICS.find((t) => t.id === id) ?? BOARD_TOPICS[3];
 }
@@ -44,7 +66,7 @@ export function cleanBoardBody(v: unknown, max = BOARD_MAX): string | null {
 
 /** 쓰면 안 되는 글이면 그 까닭, 괜찮으면 null */
 export function boardTextProblem(text: string): string | null {
-  if (hasBadWord(text)) return "고운 말로 적어 주세요";
+  if (hasBadWord(text)) return "비방·욕설은 쓸 수 없어요. 고운 말로 적어 주세요";
   if (hasContact(text)) return "전화번호·메일 주소는 적을 수 없어요";
   return null;
 }

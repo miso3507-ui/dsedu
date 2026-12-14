@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { BOARD_KEEP_TEXT, topicOf, type BoardPost } from "@/lib/board";
+import { BOARD_KEEP_TEXT, type BoardPost } from "@/lib/board";
 import { BUILDING_NAMES, FLOORS } from "@/lib/buildings";
 import type { CourseInput } from "@/lib/course-input";
 import { formatCourseWhen, kstDateKey, TZ } from "@/lib/date";
@@ -1225,7 +1225,7 @@ function BoardAdmin({ onLoggedOut }: { onLoggedOut: () => void }) {
         <div key={p.id} className={styles.noteRow}>
           <div className={styles.noteInput}>
             <span style={{ flex: 1 }}>
-              [{topicOf(p.topic).label}] {p.body} <small>· ❤️ {p.hearts}</small>
+              {p.body} <small>· ❤️ {p.hearts}</small>
             </span>
             <button type="button" className="btn btnSmall" disabled={busy === p.id} onClick={() => remove(p.id, "post", p.body)}>
               지우기

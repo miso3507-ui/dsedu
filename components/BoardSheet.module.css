@@ -187,3 +187,36 @@
   text-decoration: underline;
   cursor: pointer;
 }
+
+/* 맨 위에 꽂힌 게시판 약속 */
+.rules {
+  padding: 10px 14px;
+  border: 2px dashed #e2603f;
+  border-radius: 14px;
+  background: #fffdf6;
+  color: #4a3f35;
+}
+
+.rulesTitle {
+  margin: 0 0 4px;
+  font-family: var(--font-title), sans-serif;
+  font-size: 17px;
+}
+
+.rulesLine {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+.rulesLine:nth-of-type(2) {
+  color: #c4472c;
+}
+
+.rulesSmall {
+  margin: 4px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+  opacity: 0.7;
+  word-break: keep-all;
+}
