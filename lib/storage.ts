@@ -219,7 +219,15 @@ export function setOxPick(round: string, pick: boolean) {
 }
 
 /** 우체통에 부친 편지 (편지 번호와 날짜만, 열어 본 편지는 내용도 기기에 남긴다) */
-export type MyLetter = { id: string; writtenOn: string; deliverOn: string; body?: string; opened?: boolean };
+export type MyLetter = {
+  id: string;
+  writtenOn: string;
+  deliverOn: string;
+  /** 편지를 여는 열쇠 (이 기기에만 있다) */
+  key?: string;
+  body?: string;
+  opened?: boolean;
+};
 const LETTERS_KEY = "dsd.letters";
 
 export function getMyLetters(): MyLetter[] {

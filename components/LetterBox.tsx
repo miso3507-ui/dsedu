@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { kstDateKey } from "@/lib/date";
 import { addDaysKey, daysBetween, isLetterDate, LETTER_CHOICES, LETTER_MAX, LETTER_MAX_DAYS, letterDate } from "@/lib/letters";
+import { openLetter, sealLetter } from "@/lib/letter-seal";
 import { pushSupported, requestPushSubscription } from "@/lib/push-client";
 import { getMyLetters, saveMyLetters, type MyLetter } from "@/lib/storage";
 import styles from "./LetterBox.module.css";
@@ -129,16 +130,18 @@ function WriteLetter({ onBack, onSent }: { onBack: (() => void) | null; onSent: 
       subscription = null;
     }
     try {
+      // 휴대폰에서 잠가서 보낸다. 열쇠는 이 기기에만 남긴다
+      const { sealed, key } = await sealLetter(text.trim());
       const res = await fetch("/api/letters", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(
-          days === "date" ? { body: text.trim(), date, subscription } : { body: text.trim(), days, subscription },
+          days === "date" ? { body: sealed, date, subscription } : { body: sealed, days, subscription },
         ),
       });
       const data = await res.json().catch(() => null);
       if (!res.ok || !data?.id) throw new Error("send");
-      onSent({ id: data.id, writtenOn: data.writtenOn, deliverOn: data.deliverOn });
+      onSent({ id: data.id, writtenOn: data.writtenOn, deliverOn: data.deliverOn, key });
     } catch {
       setError("편지를 부치지 못했어요. 잠시 뒤 다시 해 주세요.");
       setBusy(false);
@@ -193,7 +196,7 @@ function WriteLetter({ onBack, onSent }: { onBack: (() => void) | null; onSent: 
         </label>
       ) : null}
       {days === "date" && date && !dateOk ? <p className={styles.error}>내일부터 2년 뒤까지 고를 수 있어요</p> : null}
-      <p className={styles.note}>실명·연락처는 적지 말아 주세요. 편지는 이 기기에서만 열 수 있어요.</p>
+      <p className={styles.note}>🔒 편지는 잠가서 보내요. 관리자도 볼 수 없고, 정한 날 이 기기에서만 열 수 있어요.</p>
       {error ? <p className={styles.error}>{error}</p> : null}
       <button type="button" className="btn" disabled={!text.trim() || busy || !dateOk || (days === "date" && !date)} onClick={send}>
         {busy ? "부치는 중이에요…" : "📮 우체통에 넣기"}
@@ -216,7 +219,7 @@ function OpenLetter({
   onLoaded: (body: string) => void;
   onBack: () => void;
 }) {
-  const [state, setState] = useState<"idle" | "loading" | "error" | "gone">("idle");
+  const [state, setState] = useState<"idle" | "loading" | "error" | "gone" | "locked">("idle");
 
   const load = useCallback(async () => {
     setState("loading");
@@ -228,12 +231,17 @@ function OpenLetter({
       }
       const data = await res.json().catch(() => null);
       if (!res.ok || typeof data?.body !== "string") throw new Error("load");
-      onLoaded(data.body);
+      const plain = await openLetter(data.body, letter.key);
+      if (plain === null) {
+        setState("locked");
+        return;
+      }
+      onLoaded(plain);
       setState("idle");
     } catch {
       setState("error");
     }
-  }, [letter.id, onLoaded]);
+  }, [letter.id, letter.key, onLoaded]);
 
   // 처음 열 때 한 번 서버에서 받아 기기에 남긴다 (다음부터는 기기에서 바로 읽는다)
   const needs = letter.body === undefined;
@@ -252,6 +260,8 @@ function OpenLetter({
         </div>
       ) : state === "gone" ? (
         <p className={styles.center}>편지를 찾지 못했어요. 도착하고 90일이 지나면 우체통에서 사라져요.</p>
+      ) : state === "locked" ? (
+        <p className={styles.center}>이 기기에는 편지를 여는 열쇠가 없어요. 편지를 쓴 기기에서 열어 주세요.</p>
       ) : state === "error" ? (
         <div className={styles.col}>
           <p className={styles.center}>편지를 불러오지 못했어요</p>

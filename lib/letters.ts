@@ -1,6 +1,12 @@
 // 미래의 나에게 편지: 화면과 서버가 같이 쓰는 규칙
 export const LETTER_MAX = 500;
 
+/** 서버에 저장되는 잠긴 편지 글자: "v1.<iv>.<암호문>" (원래 글 500자 → 4000자 안) */
+export const SEALED_MAX = 4000;
+export function isSealed(v: unknown): v is string {
+  return typeof v === "string" && v.length <= SEALED_MAX && /^v1\.[A-Za-z0-9+/=]{16}\.[A-Za-z0-9+/=]{24,}$/.test(v);
+}
+
 /** 도착까지 며칠 뒤 */
 export const LETTER_CHOICES = [
   { days: 30, label: "1달 뒤" },

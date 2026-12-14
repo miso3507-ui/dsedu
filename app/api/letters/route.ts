@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { kstDateKey } from "@/lib/date";
-import { addDaysKey, isLetterDate, isLetterDays, LETTER_MAX } from "@/lib/letters";
+import { addDaysKey, isLetterDate, isLetterDays, isSealed } from "@/lib/letters";
 import { getServerSupabase } from "@/lib/supabase/server";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -14,11 +14,12 @@ type Body = {
 };
 
 // 편지 부치기. 이름·연락처는 받지 않는다. 알림 주소는 있으면 도착 알림에만 쓴다.
+// 편지는 휴대폰에서 잠근 글자로만 받는다 (서버·관리자는 내용을 볼 수 없다).
 export async function POST(req: Request) {
   try {
     const b = (await req.json().catch(() => null)) as Body | null;
-    const text = typeof b?.body === "string" ? b.body.trim() : "";
-    if (!text || text.length > LETTER_MAX) return NextResponse.json({ error: "bad_body" }, { status: 400 });
+    const text = b?.body;
+    if (!isSealed(text)) return NextResponse.json({ error: "bad_body" }, { status: 400 });
 
     const sub = b?.subscription;
     const endpoint = sub?.endpoint;
