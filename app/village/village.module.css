@@ -98,6 +98,42 @@
   font-size: 16px;
 }
 
+.placeRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* 배경음악 켜고 끄기 */
+.bgmBtn {
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 0 rgba(74, 63, 53, 0.15);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.bgmOn {
+  background: #e3f5d8;
+  animation: bgmBob 1.6s ease-in-out infinite;
+}
+
+@keyframes bgmBob {
+  50% {
+    transform: translateY(-2px) rotate(-6deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bgmOn {
+    animation: none;
+  }
+}
+
 .stage {
   position: relative;
   flex: 1;

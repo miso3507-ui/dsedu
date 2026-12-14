@@ -267,3 +267,12 @@ export function getBoardHearts(): string[] {
 export function saveBoardHearts(ids: string[]) {
   write(HEARTS_KEY, JSON.stringify(ids.slice(-300)));
 }
+
+/** 마을 배경음악으로 고른 곡 (꺼 두면 없음, 이 기기에만) */
+const BGM_KEY = "dsd.bgm";
+export function getBgm(): string | null {
+  return read(BGM_KEY) || null;
+}
+export function saveBgm(id: string | null) {
+  write(BGM_KEY, id ?? "");
+}

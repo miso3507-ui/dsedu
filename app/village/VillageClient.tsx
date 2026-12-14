@@ -10,7 +10,9 @@ import { useLive } from "@/lib/useLive";
 import { useCatGame } from "@/lib/useCatGame";
 import { useMe } from "@/components/useNickname";
 import { isBuildingId, type BuildingId } from "@/lib/buildings";
-import { getLastPlace, getOxPick, hasSeenIntro, markIntroSeen, setOxPick } from "@/lib/storage";
+import { getBgm, getLastPlace, getOxPick, hasSeenIntro, markIntroSeen, setOxPick } from "@/lib/storage";
+import { findBgm, playBgm, resumeAudio, stopBgm } from "@/lib/music";
+import BgmBox from "@/components/BgmBox";
 import { REACTIONS, useSpace } from "@/lib/presence";
 import { spotOf } from "@/lib/village-map";
 import type { VillageController } from "@/components/village/createGame";
@@ -46,6 +48,24 @@ export default function VillageClient() {
   const [gardenOpen, setGardenOpen] = useState(false);
   const closeGarden = useCallback(() => setGardenOpen(false), []);
   const onGardenWaters = useCallback((w: number) => gameRef.current?.setGarden(w), []);
+  // 마을 배경음악: 각자 🎵로 틀고 끈다. 고른 곡은 다음에 와도 이어서 튼다 (마을을 떠나면 멈춤)
+  const [bgm, setBgm] = useState<string | null>(null);
+  const [bgmOpen, setBgmOpen] = useState(false);
+  const closeBgm = useCallback(() => setBgmOpen(false), []);
+  useEffect(() => {
+    const song = findBgm(getBgm());
+    if (song) {
+      playBgm(song);
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setBgm(song.id);
+    }
+    // 휴대폰이 소리를 막아 두었으면 화면을 처음 누를 때 소리가 나온다
+    window.addEventListener("pointerdown", resumeAudio);
+    return () => {
+      window.removeEventListener("pointerdown", resumeAudio);
+      stopBgm();
+    };
+  }, []);
   const refreshFlag = useCallback(() => gameRef.current?.setMailFlag(hasNewLetter()), []);
   const [intro, setIntro] = useState(false);
   const [going, setGoing] = useState<BuildingId | null>(null);
@@ -233,7 +253,17 @@ export default function VillageClient() {
   return (
     <main className={styles.main}>
       <header className={styles.topbar}>
-        <span className={styles.place}>마을</span>
+        <span className={styles.placeRow}>
+          <span className={styles.place}>마을</span>
+          <button
+            type="button"
+            className={`${styles.bgmBtn} ${bgm ? styles.bgmOn : ""}`}
+            onClick={() => setBgmOpen(true)}
+            aria-label={bgm ? `배경음악: ${findBgm(bgm)?.name ?? ""} 나오는 중` : "배경음악: 꺼짐"}
+          >
+            {bgm ? "🎵" : "🔇"}
+          </button>
+        </span>
         <span className={styles.count}>{peers.length > 0 ? `지금 ${peers.length + 1}명이 있어요` : "지금 나 혼자예요"}</span>
       </header>
       <LiveBar
@@ -309,6 +339,9 @@ export default function VillageClient() {
 
       <ActivitySheet open={boardOpen} title="📝 대신동 자유 게시판" onClose={closeBoard}>
         <BoardSheet />
+      </ActivitySheet>
+      <ActivitySheet open={bgmOpen} title="🎵 마을 배경음악" onClose={closeBgm}>
+        <BgmBox playing={bgm} onChange={setBgm} />
       </ActivitySheet>
       <ActivitySheet open={gardenOpen} title="🪴 모두의 화분" onClose={closeGarden}>
         <GardenSheet onWaters={onGardenWaters} />
