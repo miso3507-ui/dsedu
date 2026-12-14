@@ -446,7 +446,18 @@ function QuizQueue({
               ) : (
                 <p className={styles.meta}>적어 둔 문제를 다 냈어요</p>
               )}
+              {next > 0 && next <= count ? (
+                <button type="button" className="btn btnLight" onClick={() => onAutoNext(!autoNext)}>
+                  {autoNext ? "⏸ 잠시 멈춤" : "▶ 이어서 자동 진행"}
+                </button>
+              ) : null}
             </div>
+            {next > 0 && !autoNext ? (
+              <p className={styles.meta}>
+                ⏸ 멈춰 있어요. 다음 문제가 저절로 나가지 않아요. [▶ 이어서 자동 진행]을 누르면 정답 공개 {NEXT_GAP_SECS}초 뒤
+                다음 문제가 나가요
+              </p>
+            ) : null}
             {autoPick}
             {next < count && ox?.status !== "open" ? (
               <p className={styles.meta}>
