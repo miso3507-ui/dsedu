@@ -20,6 +20,7 @@ import { useRoomNotes } from "@/lib/useRoomNotes";
 import { BANNER_DEFAULT } from "@/lib/room-notes";
 import { spotOf } from "@/lib/village-map";
 import type { VillageController } from "@/components/village/createGame";
+import { BGM_SONGS, playBgm, stopBgm } from "@/lib/music";
 import styles from "./board.module.css";
 
 const HALLS = ["hq", "training"] as const;
@@ -48,6 +49,9 @@ export default function BoardClient() {
   const [landscape, setLandscape] = useState(false);
   /** 마을 자리에 자유 게시판을 크게 보여 준다 */
   const [wallBig, setWallBig] = useState(false);
+  // 같이 볼 때 강의장 스피커로 까는 배경음악. 이 화면에서만 나오고, 휴대폰에는 보내지 않는다
+  const [bgm, setBgm] = useState<string | null>(null);
+  useEffect(() => () => stopBgm(), []);
   useEffect(() => {
     gameRef.current?.setLandscape(landscape);
   }, [landscape, mapStatus]);
@@ -191,6 +195,34 @@ export default function BoardClient() {
             "아직 아무도 없어요. 휴대폰으로 들어와 보세요!"
           )}
         </p>
+        <div className={styles.music} role="group" aria-label="배경음악">
+          <button
+            type="button"
+            className={bgm === null ? styles.musicOn : undefined}
+            aria-pressed={bgm === null}
+            onClick={() => {
+              stopBgm();
+              setBgm(null);
+            }}
+          >
+            🔇 끄기
+          </button>
+          {BGM_SONGS.map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              className={bgm === s.id ? styles.musicOn : undefined}
+              aria-pressed={bgm === s.id}
+              onClick={() => {
+                playBgm(s);
+                setBgm(s.id);
+              }}
+            >
+              {bgm === s.id ? "🎵 " : ""}
+              {s.name}
+            </button>
+          ))}
+        </div>
         <span className={styles.clock}>{clock}</span>
       </header>
 

@@ -68,8 +68,6 @@ function note(at: number, midi: number, dur: number, type: OscillatorType, vol: 
 /** 곡을 처음부터 되풀이해서 튼다 */
 export function playSong(song: Song) {
   stopMusic();
-  // 전축 노래와 마을 배경음악이 겹치지 않게 한다
-  stopBgm();
   const c = getCtx();
   if (!c) return;
   master = c.createGain();
@@ -105,8 +103,8 @@ export function stopMusic() {
   master = null;
 }
 
-// ── 마을 배경음악 ──
-// 마을 화면에서 각자 🎵 버튼으로 틀고 끈다. 내 기기에서만 들리고, 건물에 들어가거나 전축을 틀면 멈춘다.
+// ── 전광판 배경음악 ──
+// 전광판(/board)에서 같이 볼 때 강의장 스피커로 깔고 끈다. 휴대폰에는 보내지 않는다.
 
 export type BgmSong = {
   id: string;
@@ -201,7 +199,7 @@ function scheduleBgm(song: BgmSong, start: number, dest: GainNode): number {
   return t - start;
 }
 
-/** 마을 배경음악을 처음부터 되풀이해서 튼다 */
+/** 배경음악을 처음부터 되풀이해서 튼다 */
 export function playBgm(song: BgmSong) {
   stopBgm();
   stopMusic();
@@ -230,9 +228,4 @@ export function stopBgm() {
     setTimeout(() => m.disconnect(), 300);
   }
   bgmMaster = null;
-}
-
-/** 휴대폰이 소리를 막아 둔 상태(화면을 아직 누르지 않음)면, 다음에 누를 때 소리를 켠다 */
-export function resumeAudio() {
-  if (ctx && ctx.state !== "running") void ctx.resume();
 }
