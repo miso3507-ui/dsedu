@@ -346,6 +346,19 @@
   white-space: nowrap;
 }
 
+/* 긴 안내가 붙은 체크 칸: 좁은 화면에서는 줄을 바꾼다 */
+.autoNext {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  line-height: 1.4;
+}
+
+.autoNext input {
+  flex: none;
+  margin-top: 3px;
+}
+
 .gameStart input {
   width: 64px;
 }

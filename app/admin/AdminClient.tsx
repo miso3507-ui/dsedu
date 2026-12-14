@@ -399,7 +399,7 @@ function QuizQueue({
           ))}
         </select>
       </label>
-      <label className={styles.gameStart}>
+      <label className={styles.autoNext}>
         <input type="checkbox" checked={autoNext} onChange={(e) => onAutoNext(e.target.checked)} />
         ⏭ 정답 보여 주고 {NEXT_GAP_SECS}초 뒤 다음 문제 자동으로 (마지막 문제 뒤에는 결과 발표)
       </label>
