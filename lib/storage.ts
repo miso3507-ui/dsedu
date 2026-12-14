@@ -244,3 +244,17 @@ export function getMyLetters(): MyLetter[] {
 export function saveMyLetters(list: MyLetter[]) {
   write(LETTERS_KEY, JSON.stringify(list));
 }
+
+/** 자유 게시판에서 공감을 누른 쪽지 번호 (이 기기에만) */
+const HEARTS_KEY = "dsd.boardHearts";
+export function getBoardHearts(): string[] {
+  try {
+    const v = JSON.parse(read(HEARTS_KEY) ?? "[]");
+    return Array.isArray(v) ? v.filter((x) => typeof x === "string").slice(-300) : [];
+  } catch {
+    return [];
+  }
+}
+export function saveBoardHearts(ids: string[]) {
+  write(HEARTS_KEY, JSON.stringify(ids.slice(-300)));
+}

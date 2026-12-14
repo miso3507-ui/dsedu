@@ -19,6 +19,7 @@ import { loadBook } from "@/lib/held-book";
 import { BANNER_DEFAULT } from "@/lib/room-notes";
 import { useRoomNotes } from "@/lib/useRoomNotes";
 import LetterBox, { hasNewLetter } from "@/components/LetterBox";
+import BoardSheet from "@/components/BoardSheet";
 import { PARKING_URL, PLACE_INFO, type SignPlace } from "@/lib/parking";
 import styles from "./village.module.css";
 
@@ -35,6 +36,8 @@ export default function VillageClient() {
   const closeSign = useCallback(() => setSign(null), []);
   const [mailbox, setMailbox] = useState(false);
   const closeMailbox = useCallback(() => setMailbox(false), []);
+  const [boardOpen, setBoardOpen] = useState(false);
+  const closeBoard = useCallback(() => setBoardOpen(false), []);
   const refreshFlag = useCallback(() => gameRef.current?.setMailFlag(hasNewLetter()), []);
   const [intro, setIntro] = useState(false);
   const [going, setGoing] = useState<BuildingId | null>(null);
@@ -129,6 +132,7 @@ export default function VillageClient() {
           },
           onSign: (id) => setSign(id),
           onMailbox: () => setMailbox(true),
+          onBoard: () => setBoardOpen(true),
           onCat: async () => {
             const { cat: c, nickname } = catRef.current;
             if (!c.game || c.game.status !== "playing" || !nickname) return;
@@ -152,6 +156,7 @@ export default function VillageClient() {
         gameRef.current.setMailFlag(hasNewLetter());
         // 편지 도착 알림을 누르고 왔으면 우체통을 연다
         if (params.get("letter")) setMailbox(true);
+        if (params.get("board")) setBoardOpen(true);
         setStatus("ready");
         if (from || go || params.get("letter")) window.history.replaceState(null, "", "/village");
         if (isBuildingId(go)) {
@@ -257,6 +262,9 @@ export default function VillageClient() {
         </div>
       </footer>
 
+      <ActivitySheet open={boardOpen} title="📝 대신동 자유 게시판" onClose={closeBoard}>
+        <BoardSheet />
+      </ActivitySheet>
       <ActivitySheet open={mailbox} title="📮 대신동 우체통" onClose={closeMailbox}>
         <LetterBox onChange={refreshFlag} />
       </ActivitySheet>

@@ -1,4 +1,5 @@
 import { connection, NextResponse } from "next/server";
+import { BOARD_DAYS } from "@/lib/board";
 import { sendNotification, setVapidDetails } from "web-push";
 import { readEnv, requireEnv } from "@/lib/env";
 import { PUBLIC_COURSE_COLUMNS, type PublicCourse } from "@/lib/courses";
@@ -101,7 +102,14 @@ export async function GET(req: Request) {
 
     const letters = await sendLetters(db, kstDateKey(now));
 
-    return NextResponse.json({ ok: true, now: now.toISOString(), cleaned, report, letters });
+    // 자유 게시판: 오래된 쪽지는 지운다 (답글도 같이 지워진다)
+    const { count: boardCleaned, error: boardErr } = await db
+      .from("board_posts")
+      .delete({ count: "exact" })
+      .lt("created_at", new Date(now.getTime() - BOARD_DAYS * 86400000).toISOString());
+    if (boardErr) console.error("[cron/notify] board", boardErr);
+
+    return NextResponse.json({ ok: true, now: now.toISOString(), cleaned, report, letters, boardCleaned });
   } catch (err) {
     console.error("[cron/notify]", err);
     return NextResponse.json({ error: "server" }, { status: 500 });

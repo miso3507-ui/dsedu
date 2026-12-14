@@ -5,7 +5,7 @@ export const TILE = 32;
 export const COLS = 16;
 export const ROWS = 26;
 
-export type Tile = "grass" | "path" | "flower" | "tree" | "water" | "building" | "bench" | "hoop" | "goal" | "sign" | "mailbox";
+export type Tile = "grass" | "path" | "flower" | "tree" | "water" | "building" | "bench" | "hoop" | "goal" | "sign" | "mailbox" | "board";
 export type Point = { x: number; y: number };
 
 export type BuildingSpot = {
@@ -50,6 +50,8 @@ export const SIGNS: { id: "hq" | "training"; at: Point }[] = [
 export const HOOP: Point = { x: 1, y: 18 };
 /** 우체통: My홈 가는 길 벤치 오른쪽 (지나갈 수 없다) */
 export const MAILBOX: Point = { x: 11, y: 16 };
+/** 자유 게시판: 본사 앞 왼쪽 길가 잔디, 가로 2칸 (지나갈 수 없다) */
+export const NOTICE_BOARD: Point = { x: 5, y: 8 };
 /** 마을 입구: 아래쪽 길(8~12칸) 가운데에서 맨 아래 나무 줄을 비우고 아치 플래카드를 세운다. 축구장(1~7칸)과 겹치지 않는다 */
 export const ENTRANCE: Point = { x: 10, y: ROWS - 1 };
 export const SOCCER_GOAL: Point[] = [
@@ -119,6 +121,8 @@ function buildGrid(): Tile[][] {
   for (let x = ENTRANCE.x - 2; x <= ENTRANCE.x + 2; x++) set(x, ENTRANCE.y, "grass");
   vLine(ENTRANCE.x, 23, ENTRANCE.y);
   set(MAILBOX.x, MAILBOX.y, "mailbox");
+  set(NOTICE_BOARD.x, NOTICE_BOARD.y, "board");
+  set(NOTICE_BOARD.x + 1, NOTICE_BOARD.y, "board");
   return grid;
 }
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { BOARD_DAYS, topicOf, type BoardPost } from "@/lib/board";
 import { BUILDING_NAMES, FLOORS } from "@/lib/buildings";
 import type { CourseInput } from "@/lib/course-input";
 import { formatCourseWhen, kstDateKey, TZ } from "@/lib/date";
@@ -187,6 +188,7 @@ export default function AdminClient() {
           <LiveHelper onLoggedOut={() => setView({ name: "login" })} />
           <CatHunt onLoggedOut={() => setView({ name: "login" })} />
           <TestPush onLoggedOut={() => setView({ name: "login" })} />
+          <BoardAdmin onLoggedOut={() => setView({ name: "login" })} />
           <NotesCard
             title="🚩 마을 입구 플래카드"
             meta={`마을 아래쪽 입구 아치에 보여요. 큰 글씨를 비우면 "${BANNER_DEFAULT}"이 보여요.`}
@@ -1176,6 +1178,74 @@ function TestPush({ onLoggedOut }: { onLoggedOut: () => void }) {
 
 /** 칠판 한마디: 회의실·교육장·강당 칠판에 보일 한 줄 (비우고 저장하면 지운다) */
 /** 관리자가 쓰는 짧은 글 (칠판 한마디·마을 입구 플래카드) */
+/** 자유 게시판: 쪽지와 답글을 보고 지운다 (쓴 사람은 저장되지 않아 알 수 없다) */
+function BoardAdmin({ onLoggedOut }: { onLoggedOut: () => void }) {
+  const [posts, setPosts] = useState<BoardPost[] | null>(null);
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+
+  const load = useCallback(() => {
+    fetch("/api/board", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((j: { posts?: BoardPost[] }) => setPosts(j.posts ?? []))
+      .catch(() => setMsg("불러오지 못했어요"));
+  }, []);
+  useEffect(load, [load]);
+
+  async function remove(id: string, kind: "post" | "reply", text: string) {
+    if (!window.confirm(`이 ${kind === "post" ? "쪽지(답글까지)" : "답글"}를 지울까요? 되돌릴 수 없어요.\n\n"${text}"`)) return;
+    setBusy(id);
+    setMsg("");
+    try {
+      const res = await fetch(`/api/admin/board?id=${id}&kind=${kind}`, { method: "DELETE" });
+      if (res.status === 401) return onLoggedOut();
+      if (!res.ok) throw new Error();
+      setPosts((ps) =>
+        kind === "post"
+          ? (ps ?? []).filter((x) => x.id !== id)
+          : (ps ?? []).map((x) => ({ ...x, replies: x.replies.filter((r) => r.id !== id) })),
+      );
+      setMsg("지웠어요");
+    } catch {
+      setMsg("지우지 못했어요. 잠시 뒤 다시 눌러 주세요");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <article className={`bubble ${styles.card}`}>
+      <h2 className={styles.cardTitle}>📝 자유 게시판</h2>
+      <p className={styles.meta}>
+        본사 앞 게시판에 붙은 쪽지예요. 이름 없이 올라와서 누가 썼는지는 알 수 없어요. {BOARD_DAYS}일이 지나면 저절로 지워져요.
+      </p>
+      {posts === null && !msg ? <p className={styles.meta}>불러오고 있어요…</p> : null}
+      {posts?.length === 0 ? <p className={styles.meta}>아직 쪽지가 없어요.</p> : null}
+      {posts?.map((p) => (
+        <div key={p.id} className={styles.noteRow}>
+          <div className={styles.noteInput}>
+            <span style={{ flex: 1 }}>
+              [{topicOf(p.topic).label}] {p.body} <small>· ❤️ {p.hearts}</small>
+            </span>
+            <button type="button" className="btn btnSmall" disabled={busy === p.id} onClick={() => remove(p.id, "post", p.body)}>
+              지우기
+            </button>
+          </div>
+          {p.replies.map((r) => (
+            <div key={r.id} className={styles.noteInput} style={{ paddingLeft: 16 }}>
+              <span style={{ flex: 1 }}>↳ {r.body}</span>
+              <button type="button" className="btn btnSmall" disabled={busy === r.id} onClick={() => remove(r.id, "reply", r.body)}>
+                지우기
+              </button>
+            </div>
+          ))}
+        </div>
+      ))}
+      {msg ? <p className={styles.meta}>{msg}</p> : null}
+    </article>
+  );
+}
+
 function NotesCard({
   title,
   meta,

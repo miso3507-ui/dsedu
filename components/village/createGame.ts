@@ -28,6 +28,7 @@ import {
   type Bench,
   type Point,
   MAILBOX,
+  NOTICE_BOARD,
   ENTRANCE,
 } from "@/lib/village-map";
 
@@ -48,6 +49,7 @@ export type VillageOptions = {
   onSign?: (id: "hq" | "training") => void;
   /** 우체통을 눌렀다 */
   onMailbox?: () => void;
+  onBoard?: () => void;
   /** OX 퀴즈 중 공터 O·X 쪽에 멈춰 섰을 때 */
   onOxZone?: (pick: boolean) => void;
   /** 전광판: 내 캐릭터 없이 마을 전체를 한 화면에 보여 주고, 눌러도 아무 일도 없다 */
@@ -190,6 +192,7 @@ class VillageScene extends Phaser.Scene {
     this.drawBenches();
     this.drawSign();
     this.drawMailbox();
+    this.drawNoticeBoard();
     this.drawPlayground();
     this.drawSky();
     if (!this.opts.viewer) {
@@ -568,6 +571,39 @@ class VillageScene extends Phaser.Scene {
     this.tweens.add({ targets: [title, ...(sub ? [sub] : [])], y: "-=1.5", duration: 1000, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
     this.entranceObj = c;
   }
+
+  /** 자유 게시판: 두 칸에 걸친 나무 다리 코르크판, 알록달록 쪽지, 위에 이름표 */
+  private drawNoticeBoard() {
+    const cx = (NOTICE_BOARD.x + 1) * TILE;
+    const cy = NOTICE_BOARD.y * TILE + TILE / 2;
+    const g = this.add.graphics().setDepth(cy);
+    g.fillStyle(0x000000, 0.12);
+    g.fillEllipse(cx, cy + 13, 52, 8);
+    g.fillStyle(0x8a5a33, 1);
+    g.fillRoundedRect(cx - 22, cy - 6, 5, 19, 2);
+    g.fillRoundedRect(cx + 17, cy - 6, 5, 19, 2);
+    g.fillStyle(0x8a5a33, 1);
+    g.fillRoundedRect(cx - 28, cy - 30, 56, 30, 5);
+    g.fillStyle(0xc99a62, 1);
+    g.fillRoundedRect(cx - 25, cy - 27, 50, 24, 3);
+    const notes: [number, number, number, number, number][] = [
+      [-21, -25, 12, 10, 0xffe58a], [-7, -24, 12, 10, 0xbfe6f5], [7, -25, 12, 10, 0xf7c1d9],
+      [-16, -13, 12, 9, 0xc9ebb5], [0, -13, 13, 9, 0xffe58a], [14, -13, 9, 9, 0xbfe6f5],
+    ];
+    for (const [x, y, w, h, c] of notes) {
+      g.fillStyle(c, 1);
+      g.fillRect(cx + x, cy + y, w, h);
+      g.fillStyle(0xe2603f, 1);
+      g.fillCircle(cx + x + w / 2, cy + y + 1.5, 1.4);
+    }
+    const label = this.add
+      .text(cx, cy - 34, "자유 게시판", { ...this.textStyle(11), backgroundColor: "#fff9ec", padding: { x: 5, y: 1 } })
+      .setOrigin(0.5, 1)
+      .setDepth(cy + 0.5);
+    label.setRotation(this.upright());
+    this.boardLabel = label;
+  }
+  private boardLabel: Phaser.GameObjects.Text | null = null;
 
   private mailFlag: Phaser.GameObjects.Graphics | null = null;
 
@@ -1462,6 +1498,7 @@ class VillageScene extends Phaser.Scene {
     this.drawEntrance();
     for (const p of this.peers.values()) p.c.setRotation(this.upright());
     this.catObj?.setRotation(this.upright());
+    this.boardLabel?.setRotation(this.upright());
     this.drawOx();
     // 세로로 돌아오면 다시 사람들을 따라간다
     if (on) this.fitWholeMap();
@@ -1500,6 +1537,15 @@ class VillageScene extends Phaser.Scene {
     if (sign) {
       this.opts.onSign?.(sign.id);
       return;
+    }
+    // 자유 게시판: 게시판 창을 연다
+    {
+      const bx = (NOTICE_BOARD.x + 1) * TILE;
+      const by = NOTICE_BOARD.y * TILE + TILE / 2;
+      if (Math.abs(wx - bx) <= 32 && wy >= by - 46 && wy <= by + 16) {
+        this.opts.onBoard?.();
+        return;
+      }
     }
     // 우체통: 편지 창을 연다
     const mb = center(MAILBOX);
