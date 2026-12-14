@@ -247,6 +247,15 @@ export function saveMyLetters(list: MyLetter[]) {
 
 /** 자유 게시판에서 공감을 누른 쪽지 번호 (이 기기에만) */
 const HEARTS_KEY = "dsd.boardHearts";
+const GARDEN_KEY = "dsd.gardenDay";
+/** 모두의 화분에 마지막으로 물 준 날 (한국 날짜 "YYYY-MM-DD") */
+export function getGardenDay(): string | null {
+  return read(GARDEN_KEY);
+}
+export function saveGardenDay(day: string) {
+  write(GARDEN_KEY, day);
+}
+
 export function getBoardHearts(): string[] {
   try {
     const v = JSON.parse(read(HEARTS_KEY) ?? "[]");

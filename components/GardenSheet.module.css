@@ -1,0 +1,70 @@
+.col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.meta {
+  margin: 0;
+  color: #6b5d50;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.stage {
+  display: flex;
+  justify-content: center;
+  border-radius: 18px;
+  background: #9bd17a;
+  padding: 8px 0 0;
+}
+
+.pot {
+  width: 100%;
+  max-width: 260px;
+  height: auto;
+}
+
+.dots {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+
+.dot,
+.dotOn {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid #e8d7b8;
+  background: #fff9ec;
+}
+
+.dotOn {
+  border-color: #3d9fd6;
+  background: #5ab6e8;
+}
+
+.stat {
+  margin: 0;
+  text-align: center;
+  color: #4a3f35;
+  font-size: 16px;
+}
+
+.bubble {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: #fff9ec;
+  border: 2px solid #e8d7b8;
+  color: #4a3f35;
+  font-size: 16px;
+  text-align: center;
+}
+
+.error {
+  margin: 0;
+  color: #c0453b;
+  font-size: 16px;
+}

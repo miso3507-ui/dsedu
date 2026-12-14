@@ -109,6 +109,13 @@ export async function GET(req: Request) {
       .lt("created_at", new Date(now.getTime() - BOARD_DAYS * 86400000).toISOString());
     if (boardErr) console.error("[cron/notify] board", boardErr);
 
+    // 모두의 화분: 하루 한 번 확인용 기록은 이틀 지나면 지운다
+    const { error: gardenErr } = await db
+      .from("garden_waters")
+      .delete()
+      .lt("day", kstDateKey(new Date(now.getTime() - 2 * 86400000)));
+    if (gardenErr) console.error("[cron/notify] garden", gardenErr);
+
     return NextResponse.json({ ok: true, now: now.toISOString(), cleaned, report, letters, boardCleaned });
   } catch (err) {
     console.error("[cron/notify]", err);

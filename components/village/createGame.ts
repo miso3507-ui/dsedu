@@ -5,6 +5,7 @@ import { avatarDataUri } from "@/lib/avatar-svg";
 import { CAT_DATA_URI } from "@/lib/cat";
 import { skyNow, type Sky } from "@/lib/village-sky";
 import { oxArea, oxPickAt, oxSign, oxZone } from "@/lib/live";
+import { gardenView } from "@/lib/garden";
 import type { Avatar } from "@/lib/storage";
 import {
   BENCHES,
@@ -28,6 +29,7 @@ import {
   type Bench,
   type Point,
   MAILBOX,
+  GARDEN_POT,
   NOTICE_BOARD,
   ENTRANCE,
 } from "@/lib/village-map";
@@ -50,6 +52,8 @@ export type VillageOptions = {
   /** 우체통을 눌렀다 */
   onMailbox?: () => void;
   onBoard?: () => void;
+  /** 모두의 화분을 눌렀다 */
+  onGarden?: () => void;
   /** OX 퀴즈 중 공터 O·X 쪽에 멈춰 섰을 때 */
   onOxZone?: (pick: boolean) => void;
   /** 전광판: 내 캐릭터 없이 마을 전체를 한 화면에 보여 주고, 눌러도 아무 일도 없다 */
@@ -97,6 +101,8 @@ export type VillageController = {
   setLandscape: (on: boolean) => void;
   /** 빌린 책을 손에 든 모습 (책 색, null이면 빈손) */
   setHeldBook: (color: string | null) => void;
+  /** 모두의 화분: 모두가 준 물 수 */
+  setGarden: (waters: number) => void;
   /** 우체통 깃발: 도착한 편지가 있으면 올린다 */
   setMailFlag: (up: boolean) => void;
   /** 마을 입구 아치 플래카드 문구 */
@@ -192,6 +198,7 @@ class VillageScene extends Phaser.Scene {
     this.drawBenches();
     this.drawSign();
     this.drawMailbox();
+    this.drawGardenPot();
     this.drawNoticeBoard();
     this.drawPlayground();
     this.drawSky();
@@ -606,6 +613,79 @@ class VillageScene extends Phaser.Scene {
   private boardLabel: Phaser.GameObjects.Text | null = null;
 
   private mailFlag: Phaser.GameObjects.Graphics | null = null;
+
+  private gardenFlowers: Phaser.GameObjects.Graphics | null = null;
+  private gardenLabel: Phaser.GameObjects.Text | null = null;
+  private gardenWaters = -1;
+
+  /** 모두의 화분: 테라코타 화분. 꽃은 setGarden이 그린다 */
+  private drawGardenPot() {
+    const { x: cx, y: cy } = center(GARDEN_POT);
+    const g = this.add.graphics().setDepth(cy);
+    g.fillStyle(0x000000, 0.12);
+    g.fillEllipse(cx, cy + 13, 30, 7);
+    g.fillStyle(0xd98b5f, 1);
+    g.fillPoints(
+      [
+        new Phaser.Geom.Point(cx - 13, cy - 3),
+        new Phaser.Geom.Point(cx + 13, cy - 3),
+        new Phaser.Geom.Point(cx + 9, cy + 13),
+        new Phaser.Geom.Point(cx - 9, cy + 13),
+      ],
+      true,
+    );
+    g.fillStyle(0xc2744a, 1);
+    g.fillRoundedRect(cx - 15, cy - 7, 30, 7, 3);
+    g.fillStyle(0x7a5236, 1);
+    g.fillEllipse(cx, cy - 6, 24, 4);
+    this.gardenFlowers = this.add.graphics().setDepth(cy + 0.5);
+    this.gardenLabel = this.add
+      .text(cx, cy - 46, "모두의 화분", { ...this.textStyle(10), backgroundColor: "#fff9ec", padding: { x: 4, y: 1 } })
+      .setOrigin(0.5, 1)
+      .setDepth(cy + 0.6)
+      .setRotation(this.upright());
+    this.setGarden(0);
+  }
+
+  /** 모두가 준 물 수에 맞춰 화분에 꽃을 그린다 (물 10번마다 한 송이) */
+  setGarden(waters: number) {
+    const f = this.gardenFlowers;
+    if (!f || waters === this.gardenWaters) return;
+    this.gardenWaters = waters;
+    const v = gardenView(waters);
+    const { x: cx, y: cy } = center(GARDEN_POT);
+    const base = cy - 6;
+    f.clear();
+    // 새싹: 아직 꽃이 없으면 물 준 만큼 조금씩 큰다
+    if (v.flowers === 0) {
+      if (v.drops === 0) return;
+      const h = 4 + v.drops * 1.2;
+      f.lineStyle(2, 0x4e9a3a, 1);
+      f.lineBetween(cx, base, cx, base - h);
+      f.fillStyle(0x6cbf4e, 1);
+      f.fillEllipse(cx - 4, base - h + 1, 7, 4);
+      f.fillEllipse(cx + 4, base - h + 1, 7, 4);
+      return;
+    }
+    const spots = [
+      [0, -22], [-9, -16], [9, -16], [-5, -30], [6, -29], [-13, -25], [13, -24], [0, -37],
+    ];
+    const colors = [0xf28db2, 0xffd45c, 0xb79cf2, 0xff9a76, 0x8ec8f2];
+    for (let i = 0; i < Math.min(v.flowers, spots.length); i++) {
+      const [dx, dy] = spots[i];
+      const x = cx + dx;
+      const y = cy + dy;
+      f.lineStyle(1.5, 0x4e9a3a, 1);
+      f.lineBetween(x, y + 3, cx + dx * 0.3, base);
+      f.fillStyle(colors[i % colors.length], 1);
+      for (let k = 0; k < 5; k++) {
+        const a = (k * Math.PI * 2) / 5;
+        f.fillCircle(x + Math.cos(a) * 3.2, y + Math.sin(a) * 3.2, 2.8);
+      }
+      f.fillStyle(0xffe28a, 1);
+      f.fillCircle(x, y, 2);
+    }
+  }
 
   /** 우체통: 나무 기둥 위 빨간 우체통, 옆에 깃발 */
   private drawMailbox() {
@@ -1499,6 +1579,7 @@ class VillageScene extends Phaser.Scene {
     for (const p of this.peers.values()) p.c.setRotation(this.upright());
     this.catObj?.setRotation(this.upright());
     this.boardLabel?.setRotation(this.upright());
+    this.gardenLabel?.setRotation(this.upright());
     this.drawOx();
     // 세로로 돌아오면 다시 사람들을 따라간다
     if (on) this.fitWholeMap();
@@ -1544,6 +1625,14 @@ class VillageScene extends Phaser.Scene {
       const by = NOTICE_BOARD.y * TILE + TILE / 2;
       if (Math.abs(wx - bx) <= 32 && wy >= by - 46 && wy <= by + 16) {
         this.opts.onBoard?.();
+        return;
+      }
+    }
+    // 모두의 화분: 물 주기 창을 연다
+    {
+      const pc = center(GARDEN_POT);
+      if (Math.abs(wx - pc.x) <= 18 && wy >= pc.y - 42 && wy <= pc.y + 24) {
+        this.opts.onGarden?.();
         return;
       }
     }
@@ -1904,6 +1993,7 @@ export function createVillageGame(parent: HTMLElement, opts: VillageOptions): Vi
     swim: () => whenReady(() => scene.swim()),
     setHeldBook: (color) => whenReady(() => scene.setHeldBook(color)),
     setMailFlag: (up) => whenReady(() => scene.setMailFlag(up)),
+    setGarden: (w) => whenReady(() => scene.setGarden(w)),
     setEntrance: (text) => whenReady(() => scene.setEntrance(text)),
     setPeers: (peers) => whenReady(() => scene.setPeers(peers)),
     sayPeer: (id, text) => whenReady(() => scene.sayPeer(id, text)),

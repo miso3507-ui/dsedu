@@ -20,6 +20,7 @@ import { BANNER_DEFAULT } from "@/lib/room-notes";
 import { useRoomNotes } from "@/lib/useRoomNotes";
 import LetterBox, { hasNewLetter } from "@/components/LetterBox";
 import BoardSheet from "@/components/BoardSheet";
+import GardenSheet from "@/components/GardenSheet";
 import { PARKING_URL, PLACE_INFO, type SignPlace } from "@/lib/parking";
 import styles from "./village.module.css";
 
@@ -38,6 +39,9 @@ export default function VillageClient() {
   const closeMailbox = useCallback(() => setMailbox(false), []);
   const [boardOpen, setBoardOpen] = useState(false);
   const closeBoard = useCallback(() => setBoardOpen(false), []);
+  const [gardenOpen, setGardenOpen] = useState(false);
+  const closeGarden = useCallback(() => setGardenOpen(false), []);
+  const onGardenWaters = useCallback((w: number) => gameRef.current?.setGarden(w), []);
   const refreshFlag = useCallback(() => gameRef.current?.setMailFlag(hasNewLetter()), []);
   const [intro, setIntro] = useState(false);
   const [going, setGoing] = useState<BuildingId | null>(null);
@@ -133,6 +137,7 @@ export default function VillageClient() {
           onSign: (id) => setSign(id),
           onMailbox: () => setMailbox(true),
           onBoard: () => setBoardOpen(true),
+          onGarden: () => setGardenOpen(true),
           onCat: async () => {
             const { cat: c, nickname } = catRef.current;
             if (!c.game || c.game.status !== "playing" || !nickname) return;
@@ -157,6 +162,14 @@ export default function VillageClient() {
         // 편지 도착 알림을 누르고 왔으면 우체통을 연다
         if (params.get("letter")) setMailbox(true);
         if (params.get("board")) setBoardOpen(true);
+        if (params.get("garden")) setGardenOpen(true);
+        // 모두의 화분: 지금 핀 꽃을 그린다
+        fetch("/api/garden", { cache: "no-store" })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((j: { waters?: number } | null) => {
+            if (typeof j?.waters === "number") gameRef.current?.setGarden(j.waters);
+          })
+          .catch(() => {});
         setStatus("ready");
         if (from || go || params.get("letter")) window.history.replaceState(null, "", "/village");
         if (isBuildingId(go)) {
@@ -264,6 +277,9 @@ export default function VillageClient() {
 
       <ActivitySheet open={boardOpen} title="📝 대신동 자유 게시판" onClose={closeBoard}>
         <BoardSheet />
+      </ActivitySheet>
+      <ActivitySheet open={gardenOpen} title="🪴 모두의 화분" onClose={closeGarden}>
+        <GardenSheet onWaters={onGardenWaters} />
       </ActivitySheet>
       <ActivitySheet open={mailbox} title="📮 대신동 우체통" onClose={closeMailbox}>
         <LetterBox onChange={refreshFlag} />
