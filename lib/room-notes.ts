@@ -24,11 +24,29 @@ export function isBoardSpace(space: unknown): space is string {
   return typeof space === "string" && BOARD_ROOMS.some((r) => r.space === space);
 }
 
+/** 마을 입구 플래카드: 같은 표에 큰 글씨·작은 글씨 두 줄 */
+export type NoteRow = { space: string; label: string; max: number; placeholder: string };
+export const BANNER_ROWS: NoteRow[] = [
+  { space: "village-title", label: "큰 글씨", max: 20, placeholder: "예: Welcome Daishin" },
+  { space: "village-sub", label: "작은 글씨 (비워도 돼요)", max: 24, placeholder: "예: 경력직 입사자를 환영합니다" },
+];
+/** 큰 글씨를 비우면 보이는 기본 문구 */
+export const BANNER_DEFAULT = "어서 와요, 대신동";
+
+/** 관리자가 쓸 수 있는 자리 (칠판 또는 플래카드) */
+export function isNoteSpace(space: unknown): space is string {
+  return isBoardSpace(space) || BANNER_ROWS.some((r) => r.space === space);
+}
+
+export function noteMax(space: string): number {
+  return BANNER_ROWS.find((r) => r.space === space)?.max ?? NOTE_MAX;
+}
+
 /** 줄바꿈·겹친 빈칸을 한 칸으로, 앞뒤 빈칸을 지운다 */
-export function cleanNote(v: unknown): string | null {
+export function cleanNote(v: unknown, max: number = NOTE_MAX): string | null {
   if (typeof v !== "string") return null;
   const s = v.replace(/\s+/g, " ").trim();
-  return s.length <= NOTE_MAX ? s : null;
+  return s.length <= max ? s : null;
 }
 
 export type RoomNotes = Record<string, string>;

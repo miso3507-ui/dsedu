@@ -16,6 +16,8 @@ import { spotOf } from "@/lib/village-map";
 import type { VillageController } from "@/components/village/createGame";
 import ActivitySheet from "@/components/ActivitySheet";
 import { loadBook } from "@/lib/held-book";
+import { BANNER_DEFAULT } from "@/lib/room-notes";
+import { useRoomNotes } from "@/lib/useRoomNotes";
 import LetterBox, { hasNewLetter } from "@/components/LetterBox";
 import { PARKING_URL, PLACE_INFO, type SignPlace } from "@/lib/parking";
 import styles from "./village.module.css";
@@ -77,6 +79,14 @@ export default function VillageClient() {
   useEffect(() => {
     liveRef.current = { live, nickname: me?.nickname ?? null };
   }, [live, me]);
+
+// 마을 입구 플래카드 (관리자가 /admin에서 바꾼다)
+  const notes = useRoomNotes();
+  const bannerTitle = notes["village-title"] || BANNER_DEFAULT;
+  const bannerSub = notes["village-sub"] ?? "";
+  useEffect(() => {
+    if (status === "ready") gameRef.current?.setEntrance({ title: bannerTitle, sub: bannerSub });
+  }, [bannerTitle, bannerSub, status]);
 
   // 오늘 교육이 있는 건물에 현수막
   const { courses } = useCourses();

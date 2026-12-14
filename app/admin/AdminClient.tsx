@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { BUILDING_NAMES, FLOORS } from "@/lib/buildings";
 import type { CourseInput } from "@/lib/course-input";
 import { formatCourseWhen, kstDateKey, TZ } from "@/lib/date";
-import { BOARD_ROOMS, NOTE_MAX, type RoomNotes } from "@/lib/room-notes";
+import { BANNER_DEFAULT, BANNER_ROWS, BOARD_ROOMS, NOTE_MAX, type NoteRow, type RoomNotes } from "@/lib/room-notes";
 import { NOTICE_MAX } from "@/lib/course-notices";
 import { CAT_PLACES, HINT_MAX, catPlaceLabel, type CatGame } from "@/lib/cat";
 import {
@@ -187,7 +187,20 @@ export default function AdminClient() {
           <LiveHelper onLoggedOut={() => setView({ name: "login" })} />
           <CatHunt onLoggedOut={() => setView({ name: "login" })} />
           <TestPush onLoggedOut={() => setView({ name: "login" })} />
-          <BoardNotes onLoggedOut={() => setView({ name: "login" })} />
+          <NotesCard
+            title="🚩 마을 입구 플래카드"
+            meta={`마을 아래쪽 입구 아치에 보여요. 큰 글씨를 비우면 "${BANNER_DEFAULT}"이 보여요.`}
+            rows={BANNER_ROWS}
+            done={["플래카드를 바꿨어요", "지웠어요"]}
+            onLoggedOut={() => setView({ name: "login" })}
+          />
+          <NotesCard
+            title="칠판 한마디"
+            meta={`회의실·교육장·강당 칠판에 보여요. 비우고 저장하면 지워져요. (${NOTE_MAX}자까지)`}
+            rows={BOARD_ROOMS.map((r) => ({ ...r, max: NOTE_MAX, placeholder: "예: 오늘도 화이팅!" }))}
+            done={["칠판에 썼어요", "칠판을 지웠어요"]}
+            onLoggedOut={() => setView({ name: "login" })}
+          />
         </section>
       ) : null}
 
@@ -1162,7 +1175,20 @@ function TestPush({ onLoggedOut }: { onLoggedOut: () => void }) {
 }
 
 /** 칠판 한마디: 회의실·교육장·강당 칠판에 보일 한 줄 (비우고 저장하면 지운다) */
-function BoardNotes({ onLoggedOut }: { onLoggedOut: () => void }) {
+/** 관리자가 쓰는 짧은 글 (칠판 한마디·마을 입구 플래카드) */
+function NotesCard({
+  title,
+  meta,
+  rows,
+  done,
+  onLoggedOut,
+}: {
+  title: string;
+  meta: string;
+  rows: NoteRow[];
+  done: [string, string];
+  onLoggedOut: () => void;
+}) {
   const [notes, setNotes] = useState<RoomNotes | null>(null);
   const [drafts, setDrafts] = useState<RoomNotes>({});
   const [msg, setMsg] = useState<Record<string, string>>({});
@@ -1197,7 +1223,7 @@ function BoardNotes({ onLoggedOut }: { onLoggedOut: () => void }) {
       setNotes((n) => ({ ...n, [space]: text }));
       setMsg((m) => ({
         ...m,
-        [space]: text ? "칠판에 썼어요" : "칠판을 지웠어요",
+        [space]: text ? done[0] : done[1],
       }));
     } catch (err) {
       setMsg((m) => ({
@@ -1211,14 +1237,11 @@ function BoardNotes({ onLoggedOut }: { onLoggedOut: () => void }) {
 
   return (
     <article className={`bubble ${styles.card}`}>
-      <h2 className={styles.cardTitle}>칠판 한마디</h2>
-      <p className={styles.meta}>
-        회의실·교육장·강당 칠판에 보여요. 비우고 저장하면 지워져요. ({NOTE_MAX}
-        자까지)
-      </p>
+      <h2 className={styles.cardTitle}>{title}</h2>
+      <p className={styles.meta}>{meta}</p>
       {notes === null ? <p className={styles.meta}>불러오고 있어요…</p> : null}
       {notes !== null
-        ? BOARD_ROOMS.map((r) => (
+        ? rows.map((r) => (
             <form
               key={r.space}
               className={styles.noteRow}
@@ -1234,8 +1257,8 @@ function BoardNotes({ onLoggedOut }: { onLoggedOut: () => void }) {
                 <input
                   id={`note-${r.space}`}
                   className={styles.input}
-                  maxLength={NOTE_MAX}
-                  placeholder="예: 오늘도 화이팅!"
+                  maxLength={r.max}
+                  placeholder={r.placeholder}
                   value={drafts[r.space] ?? ""}
                   onChange={(e) => setDrafts((d) => ({ ...d, [r.space]: e.target.value }))}
                 />

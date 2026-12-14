@@ -28,6 +28,7 @@ import {
   type Bench,
   type Point,
   MAILBOX,
+  ENTRANCE,
 } from "@/lib/village-map";
 
 export type VillageOptions = {
@@ -96,6 +97,8 @@ export type VillageController = {
   setHeldBook: (color: string | null) => void;
   /** 우체통 깃발: 도착한 편지가 있으면 올린다 */
   setMailFlag: (up: boolean) => void;
+  /** 마을 입구 아치 플래카드 문구 */
+  setEntrance: (text: { title: string; sub: string }) => void;
 };
 
 const STEP_MS = 150;
@@ -493,6 +496,77 @@ class VillageScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setResolution(3)
       .setDepth(cy + 0.5);
+  }
+
+  private entranceText = { title: "", sub: "" };
+  private entranceObj: Phaser.GameObjects.Container | null = null;
+
+  setEntrance(text: { title: string; sub: string }) {
+    if (this.entranceObj && text.title === this.entranceText.title && text.sub === this.entranceText.sub) return;
+    this.entranceText = text;
+    this.drawEntrance();
+  }
+
+  /**
+   * 마을 입구 아치: 양쪽 나무 기둥 위 분홍 플래카드(큰 글씨·작은 글씨)와 삼각 깃발.
+   * 사람보다 뒤에 그려서 지나가는 사람을 가리지 않는다. 너비를 4.6칸 안으로 묶어 축구장에 닿지 않는다.
+   */
+  private drawEntrance() {
+    this.entranceObj?.destroy();
+    this.entranceObj = null;
+    if (!this.entranceText.title) return;
+    const cx = (ENTRANCE.x + 0.5) * TILE;
+    const ground = ENTRANCE.y * TILE + 26;
+    const title = this.add
+      .text(0, 0, this.entranceText.title, { ...this.textStyle(15), color: "#ffffff" })
+      .setOrigin(0.5)
+      .setResolution(3);
+    const sub = this.entranceText.sub
+      ? this.add
+          .text(0, 0, this.entranceText.sub, { ...this.textStyle(10), color: "#ffffff" })
+          .setOrigin(0.5)
+          .setResolution(3)
+      : null;
+    const maxW = 4.6 * TILE - 20;
+    const textW = Math.max(title.width, sub?.width ?? 0);
+    const k = textW > maxW ? maxW / textW : 1;
+    title.setScale(k);
+    sub?.setScale(k);
+    const bw = textW * k + 20;
+    const bh = title.height * k + (sub ? sub.height * k : 0) + 10;
+    const by = -64;
+    title.setY(by - bh / 2 + 5 + (title.height * k) / 2);
+    sub?.setY(by + bh / 2 - 5 - (sub.height * k) / 2);
+    const g = this.add.graphics();
+    // 양쪽 나무 기둥 (땅에서 플래카드 위까지)
+    g.fillStyle(0x000000, 0.12);
+    g.fillEllipse(-bw / 2 - 6, 0, 14, 5);
+    g.fillEllipse(bw / 2 + 6, 0, 14, 5);
+    g.fillStyle(0x8a6244, 1);
+    g.fillRoundedRect(-bw / 2 - 9, by - bh / 2 - 8, 6, -by + bh / 2 + 8, 3);
+    g.fillRoundedRect(bw / 2 + 3, by - bh / 2 - 8, 6, -by + bh / 2 + 8, 3);
+    g.fillStyle(0xffd23f, 1);
+    g.fillCircle(-bw / 2 - 6, by - bh / 2 - 9, 4);
+    g.fillCircle(bw / 2 + 6, by - bh / 2 - 9, 4);
+    // 천
+    g.fillStyle(0xe85d75, 1);
+    g.fillRoundedRect(-bw / 2, by - bh / 2, bw, bh, 9);
+    g.lineStyle(2, 0xffffff, 0.85);
+    g.strokeRoundedRect(-bw / 2 + 3, by - bh / 2 + 3, bw - 6, bh - 6, 7);
+    // 아래 삼각 깃발
+    const flags = [0xffd23f, 0x3ba776, 0x5b8fd6, 0xffffff];
+    const n = Math.max(4, Math.round(bw / 22));
+    for (let i = 0; i < n; i++) {
+      const fx = -bw / 2 + 9 + (i * (bw - 18)) / (n - 1);
+      g.fillStyle(flags[i % flags.length], 1);
+      g.fillTriangle(fx - 5, by + bh / 2, fx + 5, by + bh / 2, fx, by + bh / 2 + 8);
+    }
+    const parts: Phaser.GameObjects.GameObject[] = [g, title];
+    if (sub) parts.push(sub);
+    const c = this.add.container(cx, ground, parts).setDepth(ENTRANCE.y * TILE - 6 * TILE);
+    c.setRotation(this.upright());
+    this.tweens.add({ targets: [title, ...(sub ? [sub] : [])], y: "-=1.5", duration: 1000, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
+    this.entranceObj = c;
   }
 
   private mailFlag: Phaser.GameObjects.Graphics | null = null;
@@ -1385,6 +1459,7 @@ class VillageScene extends Phaser.Scene {
     else cam.setBounds(0, 0, COLS * TILE, ROWS * TILE);
     this.drawBuildings();
     this.drawEvents();
+    this.drawEntrance();
     for (const p of this.peers.values()) p.c.setRotation(this.upright());
     this.catObj?.setRotation(this.upright());
     this.drawOx();
@@ -1766,6 +1841,7 @@ export function createVillageGame(parent: HTMLElement, opts: VillageOptions): Vi
     swim: () => whenReady(() => scene.swim()),
     setHeldBook: (color) => whenReady(() => scene.setHeldBook(color)),
     setMailFlag: (up) => whenReady(() => scene.setMailFlag(up)),
+    setEntrance: (text) => whenReady(() => scene.setEntrance(text)),
     setPeers: (peers) => whenReady(() => scene.setPeers(peers)),
     sayPeer: (id, text) => whenReady(() => scene.sayPeer(id, text)),
     setEvents: (events) => whenReady(() => scene.setEvents(events)),

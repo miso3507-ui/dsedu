@@ -50,6 +50,8 @@ export const SIGNS: { id: "hq" | "training"; at: Point }[] = [
 export const HOOP: Point = { x: 1, y: 18 };
 /** 우체통: My홈 가는 길 벤치 오른쪽 (지나갈 수 없다) */
 export const MAILBOX: Point = { x: 11, y: 16 };
+/** 마을 입구: 아래쪽 길(8~12칸) 가운데에서 맨 아래 나무 줄을 비우고 아치 플래카드를 세운다. 축구장(1~7칸)과 겹치지 않는다 */
+export const ENTRANCE: Point = { x: 10, y: ROWS - 1 };
 export const SOCCER_GOAL: Point[] = [
   { x: 7, y: 21 },
   { x: 7, y: 22 },
@@ -113,6 +115,9 @@ function buildGrid(): Tile[][] {
     set(b.door.x, b.door.y, "path");
   }
   for (const s of SIGNS) set(s.at.x, s.at.y, "sign");
+  // 마을 입구: 맨 아래 나무 줄을 비우고 길을 잇는다
+  for (let x = ENTRANCE.x - 2; x <= ENTRANCE.x + 2; x++) set(x, ENTRANCE.y, "grass");
+  vLine(ENTRANCE.x, 23, ENTRANCE.y);
   set(MAILBOX.x, MAILBOX.y, "mailbox");
   return grid;
 }

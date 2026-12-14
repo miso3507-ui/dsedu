@@ -16,6 +16,7 @@ import { BUILDING_NAMES, FLOORS } from "@/lib/buildings";
 import { formatCourseWhen, kstDateKey } from "@/lib/date";
 import { useWatch, type HeardSay } from "@/lib/presence";
 import { useRoomNotes } from "@/lib/useRoomNotes";
+import { BANNER_DEFAULT } from "@/lib/room-notes";
 import { spotOf } from "@/lib/village-map";
 import type { VillageController } from "@/components/village/createGame";
 import styles from "./board.module.css";
@@ -158,6 +159,12 @@ export default function BoardClient() {
   useEffect(() => {
     if (mapStatus === "ready") gameRef.current?.setEvents(todayEvents(courses.courses));
   }, [courses.courses, mapStatus]);
+  // 마을 입구 플래카드
+  const bannerTitle = notes["village-title"] || BANNER_DEFAULT;
+  const bannerSub = notes["village-sub"] ?? "";
+  useEffect(() => {
+    if (mapStatus === "ready") gameRef.current?.setEntrance({ title: bannerTitle, sub: bannerSub });
+  }, [bannerTitle, bannerSub, mapStatus]);
 
   const total = SPACES.reduce((n, s) => n + (peersBySpace[s]?.length ?? 0), 0);
   const todayKey = now ? kstDateKey(now) : null;
