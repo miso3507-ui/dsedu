@@ -90,10 +90,15 @@ function toInput(c: AdminCourse): CourseInput {
 const floorRoom = (building: "hq" | "training", floor: number) =>
   `${floor}층 ${FLOORS[building].find((f) => f.floor === floor)?.name ?? ""}`.trim();
 
+const isEnded = (c: AdminCourse) => new Date(c.ends_at) < new Date();
+
 export default function AdminClient() {
   const [view, setView] = useState<View>({ name: "loading" });
   const [courses, setCourses] = useState<AdminCourse[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
+  // 지난 교육은 접어 두고, 누를 때만 펼친다
+  const [showEnded, setShowEnded] = useState(false);
+  const [deleting, setDeleting] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -118,6 +123,68 @@ export default function AdminClient() {
     setCourses([]);
     setView({ name: "login" });
   }
+
+  async function remove(c: AdminCourse) {
+    const warn = isEnded(c)
+      ? "지우면 되돌릴 수 없어요."
+      : "아직 끝나지 않은 교육이에요. 직원 화면에서도 사라지고, 신청한 알림도 가지 않아요. 지우면 되돌릴 수 없어요.";
+    if (!window.confirm(`"${c.title}" (${formatCourseWhen(c.starts_at, c.ends_at)})\n이 교육을 삭제할까요?\n\n${warn}`)) return;
+    setNotice(null);
+    setDeleting(c.id);
+    try {
+      const res = await fetch(`/api/admin/courses/${c.id}`, { method: "DELETE" });
+      if (res.status === 401) return setView({ name: "login" });
+      // 404는 다른 기기에서 이미 지운 것이라 목록에서만 뺀다
+      if (!res.ok && res.status !== 404) throw new Error(String(res.status));
+      setCourses((list) => list.filter((x) => x.id !== c.id));
+      setNotice(`"${c.title}" 교육을 삭제했어요`);
+    } catch {
+      window.alert("삭제하지 못했어요. 잠시 뒤에 다시 해 주세요");
+    } finally {
+      setDeleting(null);
+    }
+  }
+
+  // 앞으로 열릴 교육은 가까운 날부터, 지난 교육은 최근 것부터 (서버는 늦은 날부터 준다)
+  const upcoming = courses.filter((c) => !isEnded(c)).reverse();
+  const ended = courses.filter(isEnded);
+
+  const courseCard = (c: AdminCourse) => (
+    <article key={c.id} className={`bubble ${styles.card}`}>
+      <div className={styles.cardHead}>
+        <h2 className={styles.cardTitle}>{c.title}</h2>
+        <span className={styles.code}>코드 {c.code}</span>
+      </div>
+      <p className={styles.meta}>{formatCourseWhen(c.starts_at, c.ends_at)}</p>
+      <p className={styles.meta}>
+        {BUILDING_NAMES[c.building]} {c.room}
+      </p>
+      {isEnded(c) ? <p className={styles.ended}>끝난 교육</p> : null}
+      <div className={styles.cardActions}>
+        <button
+          type="button"
+          className="btn btnLight btnSmall"
+          onClick={() => {
+            setNotice(null);
+            setView({ name: "edit", course: c });
+          }}
+        >
+          수정
+        </button>
+        <button
+          type="button"
+          className={`btn btnLight btnSmall ${styles.danger}`}
+          disabled={deleting !== null}
+          onClick={() => remove(c)}
+        >
+          {deleting === c.id ? "삭제하고 있어요…" : "삭제"}
+        </button>
+      </div>
+      {isEnded(c) ? null : (
+        <NoticeBox courseId={c.id} title={c.title} onLoggedOut={() => setView({ name: "login" })} />
+      )}
+    </article>
+  );
 
   return (
     <main className={styles.main}>
@@ -176,32 +243,21 @@ export default function AdminClient() {
             ))}
           </nav>
           {courses.length === 0 ? <p className={styles.center}>아직 넣은 교육이 없어요</p> : null}
-          {courses.map((c) => (
-            <article key={c.id} className={`bubble ${styles.card}`}>
-              <div className={styles.cardHead}>
-                <h2 className={styles.cardTitle}>{c.title}</h2>
-                <span className={styles.code}>코드 {c.code}</span>
-              </div>
-              <p className={styles.meta}>{formatCourseWhen(c.starts_at, c.ends_at)}</p>
-              <p className={styles.meta}>
-                {BUILDING_NAMES[c.building]} {c.room}
-              </p>
-              {new Date(c.ends_at) < new Date() ? <p className={styles.ended}>끝난 교육</p> : null}
-              <button
-                type="button"
-                className="btn btnLight btnSmall"
-                onClick={() => {
-                  setNotice(null);
-                  setView({ name: "edit", course: c });
-                }}
-              >
-                고치기
-              </button>
-              {new Date(c.ends_at) < new Date() ? null : (
-                <NoticeBox courseId={c.id} title={c.title} onLoggedOut={() => setView({ name: "login" })} />
-              )}
-            </article>
-          ))}
+          {courses.length > 0 && upcoming.length === 0 ? (
+            <p className={styles.center}>앞으로 열릴 교육이 없어요</p>
+          ) : null}
+          {upcoming.map(courseCard)}
+          {ended.length > 0 ? (
+            <button
+              type="button"
+              className={`btn btnLight btnSmall ${styles.full}`}
+              aria-expanded={showEnded}
+              onClick={() => setShowEnded((v) => !v)}
+            >
+              {showEnded ? "지난 교육 접기" : `지난 교육 ${ended.length}개 보기`}
+            </button>
+          ) : null}
+          {showEnded ? ended.map(courseCard) : null}
           <div id="admin-live" className={styles.anchor}>
             <LiveHelper onLoggedOut={() => setView({ name: "login" })} />
           </div>

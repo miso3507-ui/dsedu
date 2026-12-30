@@ -30,3 +30,20 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
     return NextResponse.json({ error: "server" }, { status: 500 });
   }
 }
+
+// 관리자 전용: 교육 지우기. 그 교육의 알림 신청과 공지도 DB에서 함께 지워진다 (on delete cascade).
+export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string }> }) {
+  await connection();
+  if (!(await isAdmin())) return NextResponse.json({ error: "login" }, { status: 401 });
+  const { id } = await ctx.params;
+  if (!UUID.test(id)) return NextResponse.json({ error: "없는 교육이에요" }, { status: 404 });
+  try {
+    const { data, error } = await getServerSupabase().from("courses").delete().eq("id", id).select("id").maybeSingle();
+    if (error) throw error;
+    if (!data) return NextResponse.json({ error: "없는 교육이에요" }, { status: 404 });
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    console.error("[api/admin/courses DELETE]", err);
+    return NextResponse.json({ error: "server" }, { status: 500 });
+  }
+}

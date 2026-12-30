@@ -90,6 +90,21 @@
   color: #b0642a;
 }
 
+.cardActions {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.cardActions > button {
+  flex: none;
+  white-space: nowrap;
+}
+
+.cardActions .danger {
+  color: #b23b2e;
+}
+
 .card > button {
   margin-top: 6px;
 }
