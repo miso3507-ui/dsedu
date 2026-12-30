@@ -57,4 +57,5 @@ GitHub 저장소의 main 브랜치에 올리면 Vercel이 자동으로 배포해
 - `PRD.md`: 무엇을 어떻게 만들지
 - `CLAUDE.md`: 개발 원칙
 - `current_status.md`: 지금까지 진행 상황
+- 대신가족의 노래(`public/music/daishin-family.m4a`): 회사 노래. 사용자가 준 wma 파일을 m4a로 변환. 회사 저작물이라 이 프로젝트 밖에서 쓰지 않는다.
 - 연수원 1층 노래 3곡(숲속 산책, 느린 숨 고르기, 구름 위 낮잠): 이 프로젝트에서 직접 지은 곡. 음악 파일 없이 `lib/music.ts`가 Web Audio로 연주한다.

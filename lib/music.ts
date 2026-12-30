@@ -1,7 +1,14 @@
 "use client";
 
 // 연수원 1층 그래픽바이대신 전축. 직접 지은 짧은 곡을 Web Audio로 그 자리에서 연주한다.
-// 음악 파일을 쓰지 않고, 내 기기에서만 들린다(같은 층 사람에게 보내지 않음).
+// 회사 노래(COMPANY_SONGS)만 public/music의 파일을 튼다. 모두 내 기기에서만 들린다(같은 층 사람에게 보내지 않음).
+
+/** 회사 노래 파일. 브라우저가 wma를 못 틀어서 m4a로 바꿔 넣는다 */
+export type FileSong = { id: string; name: string; src: string };
+
+export const COMPANY_SONGS: FileSong[] = [
+  { id: "daishin-family", name: "대신가족의 노래", src: "/music/daishin-family.m4a" },
+];
 
 export type Song = {
   id: string;
@@ -92,7 +99,26 @@ export function playSong(song: Song) {
   }, 100);
 }
 
+let audio: HTMLAudioElement | null = null;
+
+/** 회사 노래 파일을 되풀이해서 튼다. 틀지 못하면 onFail을 부른다 */
+export function playFile(song: FileSong, onFail: () => void) {
+  stopMusic();
+  const a = new Audio(song.src);
+  a.loop = true;
+  a.volume = 0.6;
+  audio = a;
+  a.play().catch(() => {
+    // 그사이 멈췄거나 다른 곡으로 바꿨으면 실패가 아니다
+    if (audio !== a) return;
+    audio = null;
+    onFail();
+  });
+}
+
 export function stopMusic() {
+  audio?.pause();
+  audio = null;
   if (timer) clearInterval(timer);
   timer = null;
   if (master && ctx) {

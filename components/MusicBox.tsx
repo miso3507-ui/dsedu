@@ -1,16 +1,16 @@
 "use client";
 
-import { SONGS, playSong, stopMusic } from "@/lib/music";
+import { COMPANY_SONGS, SONGS, playFile, playSong, stopMusic } from "@/lib/music";
 import styles from "./CafeLibrary.module.css";
 
 type Props = { playing: string | null; onChange: (id: string | null, message: string | null) => void };
 
-/** 연수원 1층 전축: 직접 지은 곡 3개 중 하나를 틀고 멈춘다 */
+/** 연수원 1층 전축: 회사 노래나 직접 지은 곡 중 하나를 틀고 멈춘다 */
 export default function MusicBox({ playing, onChange }: Props) {
   return (
     <div className={styles.wrap}>
       <ul className={styles.items}>
-        {SONGS.map((s) => (
+        {[...COMPANY_SONGS, ...SONGS].map((s) => (
           <li key={s.id} className={styles.item}>
             <span className={styles.noteIcon} aria-hidden="true">
               ♪
@@ -32,7 +32,8 @@ export default function MusicBox({ playing, onChange }: Props) {
                 type="button"
                 className="btn btnSmall"
                 onClick={() => {
-                  playSong(s);
+                  if ("src" in s) playFile(s, () => onChange(null, "노래를 틀지 못했어요. 다시 눌러 주세요"));
+                  else playSong(s);
                   onChange(s.id, `♪ ${s.name} 틀었어요`);
                 }}
               >
