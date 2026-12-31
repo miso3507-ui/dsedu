@@ -293,8 +293,21 @@
 }
 
 .archiveItems > li {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
   padding: 10px 0 2px;
   border-top: 2px solid #efe3c8;
+}
+
+.archiveItems > li > button {
+  flex: none;
+  white-space: nowrap;
+}
+
+.archiveItems .danger {
+  color: #b23b2e;
 }
 
 .archiveAnswer {

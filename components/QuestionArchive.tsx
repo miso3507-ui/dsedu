@@ -19,6 +19,7 @@ export default function QuestionArchive({ version, onLoggedOut }: { version: num
   const [open, setOpen] = useState(false);
   const [data, setData] = useState<{ questions: LiveQuestion[]; total: number } | null>(null);
   const [error, setError] = useState(false);
+  const [deleting, setDeleting] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -37,6 +38,22 @@ export default function QuestionArchive({ version, onLoggedOut }: { version: num
     const t = setTimeout(load, 0);
     return () => clearTimeout(t);
   }, [open, version, load]);
+
+  async function remove(q: LiveQuestion) {
+    const what = q.answer ? "질문과 답변이" : "질문이";
+    if (!window.confirm(`"${q.text}"\n\n이 질문을 삭제할까요? ${what} 완전히 지워지고 되돌릴 수 없어요.`)) return;
+    setDeleting(q.id);
+    try {
+      const res = await fetch(`/api/admin/questions?id=${q.id}`, { method: "DELETE" });
+      if (res.status === 401) return onLoggedOut();
+      if (!res.ok) throw new Error(String(res.status));
+      setData((d) => d && { questions: d.questions.filter((x) => x.id !== q.id), total: Math.max(0, d.total - 1) });
+    } catch {
+      window.alert("삭제하지 못했어요. 잠시 뒤에 다시 해 주세요");
+    } finally {
+      setDeleting(null);
+    }
+  }
 
   const days: { day: string; items: LiveQuestion[] }[] = [];
   for (const q of data?.questions ?? []) {
@@ -82,11 +99,21 @@ export default function QuestionArchive({ version, onLoggedOut }: { version: num
                 <ul className={styles.archiveItems}>
                   {d.items.map((q) => (
                     <li key={q.id}>
-                      <p className={styles.qText}>{q.text}</p>
-                      {q.answer ? <p className={styles.archiveAnswer}>답변: {q.answer}</p> : null}
-                      <p className={styles.qWho}>
-                        {q.nickname ? `${q.nickname}님` : "별명 없음"} · {timeFmt.format(new Date(q.created_at))}
-                      </p>
+                      <div>
+                        <p className={styles.qText}>{q.text}</p>
+                        {q.answer ? <p className={styles.archiveAnswer}>답변: {q.answer}</p> : null}
+                        <p className={styles.qWho}>
+                          {q.nickname ? `${q.nickname}님` : "별명 없음"} · {timeFmt.format(new Date(q.created_at))}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        className={`btn btnLight btnSmall ${styles.danger}`}
+                        disabled={deleting !== null}
+                        onClick={() => remove(q)}
+                      >
+                        삭제
+                      </button>
                     </li>
                   ))}
                 </ul>
