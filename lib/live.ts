@@ -110,6 +110,9 @@ export function gameWinners(g: OxGame) {
 }
 
 /** 관리자 화면에서 보는 질문 */
+/** 보관함에서 한 번에 보여 주는 질문 수 */
+export const ARCHIVE_MAX = 500;
+
 export type LiveQuestion = {
   id: number;
   text: string;

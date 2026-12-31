@@ -19,14 +19,16 @@ async function questions(): Promise<LiveQuestion[]> {
   const db = () => getServerSupabase().from("live_questions");
   const res = await db()
     .select("id, text, nickname, hidden, created_at, answer")
+    .eq("hidden", false)
     .order("created_at", { ascending: false })
-    .limit(50);
+    .limit(200);
   if (!res.error) return (res.data ?? []) as LiveQuestion[];
   // 답변 칸(0008)이 아직 없으면 답 없이
   const old = await db()
     .select("id, text, nickname, hidden, created_at")
+    .eq("hidden", false)
     .order("created_at", { ascending: false })
-    .limit(50);
+    .limit(200);
   if (old.error) throw old.error;
   return (old.data ?? []).map((q) => ({
     ...q,
@@ -34,7 +36,7 @@ async function questions(): Promise<LiveQuestion[]> {
   })) as LiveQuestion[];
 }
 
-// 관리자 전용: 지금 상태 + 최근 질문 50개
+// 관리자 전용: 지금 상태 + 아직 내리지 않은 질문 (내린 질문은 /api/admin/questions 보관함)
 export async function GET() {
   await connection();
   if (!(await isAdmin())) return NextResponse.json({ error: "login" }, { status: 401 });
@@ -209,8 +211,10 @@ export async function POST(req: Request) {
         }
         break;
       }
+      case "q_finish":
       case "q_clear": {
-        // 강의가 끝나면: 받은 질문을 모두 숨기고(기록은 남김) 전광판·직원 질문·답변을 비운다
+        // 질문 마치기: 새 질문을 막고, 받은 질문을 모두 보관함으로 옮긴다 (전광판·직원 화면에서는 사라짐)
+        if (b.action === "q_finish") await writeLive({ q_open: false });
         const db = getServerSupabase().from("live_questions");
         const { error } = await db.update({ hidden: true, on_board_at: null }).eq("hidden", false);
         if (error) throw error;

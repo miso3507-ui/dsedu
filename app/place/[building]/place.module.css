@@ -153,6 +153,12 @@
   z-index: 2;
 }
 
+.addHome {
+  flex: none;
+  width: 100%;
+  margin-bottom: 12px;
+}
+
 .tabs {
   flex: none;
   display: grid;

@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import AddToHome from "@/components/AddToHome";
 import Character from "@/components/Character";
 import { getAvatar, getNickname, markEnteredNow, NICKNAME_MAX, randomAvatar, setAvatar, setNickname, type Avatar } from "@/lib/storage";
 import styles from "./page.module.css";
@@ -14,6 +15,7 @@ export default function EntryPage() {
   const [error, setError] = useState(false);
   const [avatar, setAvatarState] = useState<Avatar | null>(null);
   const [returning, setReturning] = useState(false);
+  const [added, setAdded] = useState<string | null>(null);
 
   useEffect(() => {
     const saved = getNickname();
@@ -97,6 +99,12 @@ export default function EntryPage() {
           마을로 들어가기
         </button>
       </form>
+      <AddToHome atEntry className={`btn btnLight btnSmall ${styles.addHome}`} onAdded={setAdded} />
+      {added ? (
+        <p className={styles.added} role="status">
+          {added}
+        </p>
+      ) : null}
     </main>
   );
 }

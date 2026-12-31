@@ -8,6 +8,7 @@ import CourseCard from "@/components/CourseCard";
 import ParkingNote from "@/components/ParkingNote";
 import { CYBER_URL, ELIBRARY_URL } from "@/lib/parking";
 import { loadBook, saveBook } from "@/lib/held-book";
+import AddToHome from "@/components/AddToHome";
 import JoinBox from "@/components/JoinBox";
 import MusicBox from "@/components/MusicBox";
 import { stopMusic } from "@/lib/music";
@@ -134,6 +135,7 @@ function HomePlace({ me, courses }: { me: Me; courses: CoursesState }) {
 
       <section className={styles.panel}>
         <p className={styles.hint}>✨ {HINTS.home}</p>
+        <AddToHome className={`btn btnSmall ${styles.addHome}`} onAdded={setBubble} />
         <div className={styles.tabs} role="tablist">
           <button
             type="button"

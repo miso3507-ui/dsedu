@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { BOARD_KEEP_TEXT, type BoardPost } from "@/lib/board";
 import { BUILDING_NAMES, FLOORS } from "@/lib/buildings";
 import type { CourseInput } from "@/lib/course-input";
+import QuestionArchive from "@/components/QuestionArchive";
 import { formatCourseWhen, kstDateKey, TZ } from "@/lib/date";
 import { BANNER_DEFAULT, BANNER_ROWS, BOARD_ROOMS, NOTE_MAX, type NoteRow, type RoomNotes } from "@/lib/room-notes";
 import { NOTICE_MAX } from "@/lib/course-notices";
@@ -631,6 +632,8 @@ function LiveHelper({ onLoggedOut }: { onLoggedOut: () => void }) {
   const [quizNext, setQuizNext] = useState(0);
   const [autoSecs, setAutoSecs] = useState(20);
   const [autoNext, setAutoNext] = useState(true);
+  // 질문을 보관함으로 옮길 때마다 올려서, 펼쳐 둔 보관함을 다시 읽게 한다
+  const [archiveVersion, setArchiveVersion] = useState(0);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [now, setNow] = useState(0);
@@ -986,48 +989,43 @@ function LiveHelper({ onLoggedOut }: { onLoggedOut: () => void }) {
 
       <h3 className={styles.liveTitle}>🙋 질문함</h3>
       <div className={styles.liveRow}>
-        <p className={styles.meta}>{view?.qOpen ? "질문 받는 중이에요" : "지금은 질문을 받지 않아요"}</p>
-        <button
-          type="button"
-          className={`btn btnSmall ${view?.qOpen ? "btnLight" : ""}`}
-          disabled={busy}
-          onClick={() => act({ action: view?.qOpen ? "q_close" : "q_open" })}
-        >
-          {view?.qOpen ? "그만 받기" : "질문 받기"}
-        </button>
+        <p className={styles.meta}>
+          {view?.qOpen
+            ? "질문 받는 중이에요. 끝나면 [질문 마치기]를 눌러 주세요"
+            : visible.length
+              ? "새 질문은 막혀 있고, 받은 질문은 아직 보여요"
+              : "지금은 질문을 받지 않아요"}
+        </p>
+        <div className={styles.liveButtons}>
+          {view?.qOpen ? null : (
+            <button type="button" className="btn btnSmall" disabled={busy} onClick={() => act({ action: "q_open" })}>
+              질문 받기
+            </button>
+          )}
+          {view?.qOpen || visible.length ? (
+            <button
+              type="button"
+              className="btn btnSmall"
+              disabled={busy}
+              onClick={async () => {
+                const ok = await act(
+                  { action: "q_finish" },
+                  visible.length
+                    ? `질문을 마칠까요?\n\n직원 화면과 전광판에서 질문과 답변이 모두 내려가요. 받은 질문 ${visible.length}개는 보관함에 남아서 나는 계속 볼 수 있어요.`
+                    : undefined,
+                );
+                if (ok) setArchiveVersion((n) => n + 1);
+              }}
+            >
+              🧹 질문 마치기
+            </button>
+          ) : null}
+        </div>
       </div>
-      {visible.length ? (
-        <div className={styles.liveRow}>
-          <p className={styles.meta}>강의가 끝나면 정리해서 다음 강의를 깨끗하게 시작하세요</p>
-          <button
-            type="button"
-            className="btn btnLight btnSmall"
-            disabled={busy}
-            onClick={() =>
-              act(
-                { action: "q_clear" },
-                `받은 질문 ${visible.length}개를 모두 정리할까요? 목록·전광판·직원 화면의 질문과 답변이 사라져요 (기록은 남아요)`,
-              )
-            }
-          >
-            🧹 질문 모두 정리
-          </button>
-        </div>
-      ) : null}
       {view?.board.length ? (
-        <div className={styles.liveRow}>
-          <p className={styles.meta}>
-            전광판에 띄운 질문 <b>{view.board.length}개</b> (최대 {BOARD_MAX}개, 넘치면 먼저 띄운 것부터 내려가요)
-          </p>
-          <button
-            type="button"
-            className="btn btnLight btnSmall"
-            disabled={busy}
-            onClick={() => act({ action: "q_unshow" })}
-          >
-            모두 내리기
-          </button>
-        </div>
+        <p className={styles.meta}>
+          전광판에 띄운 질문 <b>{view.board.length}개</b> (최대 {BOARD_MAX}개, 넘치면 먼저 띄운 것부터 내려가요)
+        </p>
       ) : null}
       {visible.length === 0 ? (
         <p className={styles.meta}>아직 받은 질문이 없어요</p>
@@ -1069,15 +1067,22 @@ function LiveHelper({ onLoggedOut }: { onLoggedOut: () => void }) {
                   type="button"
                   className="btn btnLight btnSmall"
                   disabled={busy}
-                  onClick={() => act({ action: "q_hide", id: q.id }, "이 질문을 숨길까요? 목록과 전광판에서 사라져요")}
+                  onClick={async () => {
+                    const ok = await act(
+                      { action: "q_hide", id: q.id },
+                      "이 질문을 보관함으로 옮길까요? 직원 화면과 전광판에서는 사라지고, 나는 보관함에서 볼 수 있어요",
+                    );
+                    if (ok) setArchiveVersion((n) => n + 1);
+                  }}
                 >
-                  숨기기
+                  📁 보관함으로
                 </button>
               </div>
             </li>
           ))}
         </ul>
       )}
+      <QuestionArchive version={archiveVersion} onLoggedOut={onLoggedOut} />
     </article>
   );
 }

@@ -36,7 +36,7 @@ export default function IosGuide() {
   );
 }
 
-function ShareIcon() {
+export function ShareIcon() {
   return (
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2f7ae5" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M12 3v12" />
@@ -46,7 +46,7 @@ function ShareIcon() {
   );
 }
 
-function PlusSquareIcon() {
+export function PlusSquareIcon() {
   return (
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#4A3F35" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
       <rect x="4" y="4" width="16" height="16" rx="4" />

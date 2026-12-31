@@ -87,3 +87,15 @@
   margin-top: 12px;
   width: 100%;
 }
+
+/* 홈 화면에 추가 */
+.addHome {
+  align-self: center;
+  margin-top: 16px;
+}
+
+.added {
+  margin-top: 16px;
+  text-align: center;
+  font-size: 16px;
+}
